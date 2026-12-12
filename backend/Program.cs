@@ -1,0 +1,466 @@
+using System.Net.Mail;
+using System.Text.Json;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.FileProviders;
+using RepairApi.Database;
+using RepairApi.Models;
+using RepairApi.Services;
+
+// 1. Load backend/.env configuration before building the web app
+var cwd = Directory.GetCurrentDirectory();
+var backendDir = File.Exists(Path.Combine(cwd, "RepairApi.csproj"))
+    ? cwd
+    : Directory.Exists(Path.Combine(cwd, "backend")) && File.Exists(Path.Combine(cwd, "backend", "RepairApi.csproj"))
+        ? Path.Combine(cwd, "backend")
+        : cwd;
+EnvLoader.Load(Path.Combine(backendDir, ".env"));
+
+var port = Environment.GetEnvironmentVariable("PORT") ?? "5000";
+var dbRelativePath = Environment.GetEnvironmentVariable("DB_PATH") ?? "data/repair.db";
+var dbFullPath = Path.IsPathRooted(dbRelativePath)
+    ? dbRelativePath
+    : Path.Combine(backendDir, dbRelativePath);
+
+var corsRaw = Environment.GetEnvironmentVariable("CORS_ORIGIN") ?? string.Empty;
+var allowedOrigins = corsRaw
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+var builder = WebApplication.CreateBuilder(args);
+
+// HOST is "localhost" on your PC; the Dockerfile sets 0.0.0.0 so a hosting service can reach the app
+var host = Environment.GetEnvironmentVariable("HOST") ?? "localhost";
+// Demo tickets and "Reset Demo Data" stay off unless ENABLE_DEMO=true (reset deletes every ticket)
+var demoEnabled = string.Equals(Environment.GetEnvironmentVariable("ENABLE_DEMO"), "true", StringComparison.OrdinalIgnoreCase);
+
+builder.WebHost.UseUrls($"http://{host}:{port}");
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
+        else
+        {
+            // Allow local origins (any localhost/127.0.0.1 port + file:// "null" origin)
+            policy.SetIsOriginAllowed(origin =>
+                  {
+                      if (string.Equals(origin, "null", StringComparison.OrdinalIgnoreCase))
+                          return true;
+                      if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                          return false;
+                      return uri.IsLoopback;
+                  })
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
+    });
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Rate limiting (per client IP) for public submission, AI diagnosis, and login endpoints
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        var retryAfterSeconds = 60;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            retryAfterSeconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+        }
+
+        context.HttpContext.Response.Headers["Retry-After"] = retryAfterSeconds.ToString();
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = $"Too many requests. Please wait {retryAfterSeconds} seconds and try again." },
+            cancellationToken: token
+        );
+    };
+    options.AddPolicy("api-write", httpContext =>
+    {
+        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(clientIp, _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 30,
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
+
+var dbService = new DatabaseService(dbFullPath);
+dbService.Initialize(demoEnabled);
+
+var emailService = new EmailService();
+var authService = new AuthService();
+
+// Never run a public server with an open admin dashboard
+if (host != "localhost" && !authService.IsAuthEnabled)
+{
+    throw new InvalidOperationException("Set ADMIN_PASSWORD before running on a public host.");
+}
+
+builder.Services.AddSingleton(dbService);
+builder.Services.AddSingleton(emailService);
+builder.Services.AddSingleton(authService);
+builder.Services.AddHttpClient<AiDiagnosisService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(25);
+});
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+
+// 2. Security headers & static-path isolation middleware
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+
+    // Never expose /backend/* (contains .env, repair.db, source) or hidden dotfiles over HTTP
+    var trimmedPath = path.TrimStart('/');
+    if (trimmedPath.StartsWith("backend", StringComparison.OrdinalIgnoreCase) ||
+        path.Contains("/.", StringComparison.Ordinal))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src 'self' https://fonts.gstatic.com; " +
+        "script-src 'self'; " +
+        "img-src 'self' data:; " +
+        "connect-src 'self' http://localhost:* http://127.0.0.1:*;";
+
+    await next();
+});
+
+app.UseCors();
+app.UseRateLimiter();
+
+// Ensure /api/* errors (e.g., malformed JSON or unhandled failures) always return clear JSON
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+    {
+        await next();
+        return;
+    }
+
+    try
+    {
+        await next();
+    }
+    catch (BadHttpRequestException)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "Invalid request format. Please check your input and try again."
+            });
+        }
+    }
+    catch (Exception)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "An internal server error occurred while processing your request."
+            });
+        }
+    }
+});
+
+// 3. Serve the existing frontend files from the project root directory
+var frontendRoot = Path.GetFullPath(Path.Combine(backendDir, ".."));
+if (Directory.Exists(frontendRoot) && File.Exists(Path.Combine(frontendRoot, "index.html")))
+{
+    var fileProvider = new PhysicalFileProvider(frontendRoot);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = fileProvider });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = fileProvider });
+}
+
+static bool IsValidEmail(string email)
+{
+    if (string.IsNullOrWhiteSpace(email) || email.Length > 150) return false;
+    try
+    {
+        var addr = new MailAddress(email.Trim());
+        return string.Equals(addr.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+    catch
+    {
+        return false;
+    }
+}
+
+// 4. REST API Endpoints
+var api = app.MapGroup("/api");
+
+// Health check & feature configuration status (never leaks secret values)
+api.MapGet("/health", (DatabaseService db, EmailService email, AuthService auth, AiDiagnosisService ai) =>
+{
+    return Results.Ok(new
+    {
+        status = "ok",
+        database = "sqlite",
+        databasePath = db.DatabasePath,
+        authEnabled = auth.IsAuthEnabled,
+        passwordAuthConfigured = auth.IsPasswordAuthConfigured,
+        apiKeyConfigured = auth.IsApiKeyConfigured,
+        aiConfigured = ai.IsConfigured,
+        aiModel = ai.ModelName,
+        smtpConfigured = email.IsConfigured,
+        timestamp = DateTimeOffset.Now.ToString("O")
+    });
+});
+
+// Authentication endpoints
+api.MapGet("/auth/session", (HttpRequest req, AuthService auth) =>
+{
+    return Results.Ok(new
+    {
+        authEnabled = auth.IsAuthEnabled,
+        passwordAuthConfigured = auth.IsPasswordAuthConfigured,
+        apiKeyConfigured = auth.IsApiKeyConfigured,
+        authenticated = auth.IsRequestAuthorized(req),
+        demoEnabled
+    });
+});
+
+api.MapPost("/auth/login", (AdminLoginDto dto, AuthService auth) =>
+{
+    if (!auth.IsPasswordAuthConfigured)
+    {
+        return Results.Json(
+            new { error = "Admin password authentication is not configured. Set ADMIN_PASSWORD on the server." },
+            statusCode: StatusCodes.Status503ServiceUnavailable
+        );
+    }
+
+    if (!auth.ValidateCredentials(dto.Username, dto.Password))
+    {
+        return Results.Json(
+            new { error = "Invalid admin username or password." },
+            statusCode: StatusCodes.Status401Unauthorized
+        );
+    }
+
+    var cleanUsername = (dto.Username ?? string.Empty).Trim();
+    var token = auth.IssueToken(cleanUsername);
+    return Results.Ok(new
+    {
+        token,
+        username = cleanUsername,
+        expiresInHours = 8
+    });
+}).RequireRateLimiting("api-write");
+
+// Device & issue pricing catalog (INR)
+api.MapGet("/catalog", (DatabaseService db) =>
+{
+    return Results.Ok(db.GetCatalog());
+});
+
+// Server-side INR repair cost & CO2 estimation
+api.MapGet("/estimate", (string? deviceType, string? issueKey, string? urgency, DatabaseService db) =>
+{
+    var type = string.IsNullOrWhiteSpace(deviceType) ? "Mobile" : deviceType;
+    var issue = string.IsNullOrWhiteSpace(issueKey) ? "screen" : issueKey;
+    var tier = string.IsNullOrWhiteSpace(urgency) ? "Standard" : urgency;
+
+    return Results.Ok(db.CalculateEstimate(type, issue, tier));
+});
+
+// Real AI Diagnostic Assistant (Google Gemini API)
+api.MapPost("/ai/diagnose", async (AiDiagnoseRequestDto dto, DatabaseService db, AiDiagnosisService ai) =>
+{
+    if (!ai.IsConfigured)
+    {
+        return Results.Json(
+            new
+            {
+                configured = false,
+                error = "AI diagnosis requires GEMINI_API_KEY in backend/.env."
+            },
+            statusCode: StatusCodes.Status503ServiceUnavailable
+        );
+    }
+
+    var errors = new List<string>();
+    if (!DatabaseService.AllowedDeviceTypes.Contains(dto.DeviceType))
+        errors.Add("Device type must be Mobile, Laptop, Tablet, or Other.");
+    if (string.IsNullOrWhiteSpace(dto.DeviceModel) || dto.DeviceModel.Trim().Length > 120)
+        errors.Add("Device brand and model is required (max 120 characters).");
+    if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 5 || dto.Description.Trim().Length > 2000)
+        errors.Add("Problem description must be 5 to 2000 characters.");
+
+    if (errors.Count > 0)
+    {
+        return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+    }
+
+    try
+    {
+        var estimate = db.CalculateEstimate(dto.DeviceType, dto.IssueKey, dto.Urgency);
+        var diagnosis = await ai.DiagnoseAsync(dto, estimate);
+        return Results.Ok(new
+        {
+            configured = true,
+            diagnosis,
+            estimate
+        });
+    }
+    catch (AiServiceException ex)
+    {
+        return Results.Json(
+            new { configured = true, error = ex.Message },
+            statusCode: ex.StatusCode
+        );
+    }
+    catch (Exception)
+    {
+        return Results.Json(
+            new { configured = true, error = "An unexpected error occurred while running AI diagnosis." },
+            statusCode: StatusCodes.Status502BadGateway
+        );
+    }
+}).RequireRateLimiting("api-write");
+
+// List repair requests + live SQL KPI summary
+api.MapGet("/requests", (string? search, string? deviceType, string? status, HttpRequest req, DatabaseService db, AuthService auth) =>
+{
+    if (!auth.IsRequestAuthorized(req))
+    {
+        return Results.Json(new { error = "Admin authentication required." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    return Results.Ok(db.GetRequests(search, deviceType, status));
+});
+
+// Get single repair request
+api.MapGet("/requests/{id}", (string id, HttpRequest req, DatabaseService db, AuthService auth) =>
+{
+    if (!auth.IsRequestAuthorized(req))
+    {
+        return Results.Json(new { error = "Admin authentication required." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var record = db.GetRequestById(id);
+    return record is not null
+        ? Results.Ok(record)
+        : Results.NotFound(new { error = $"Repair request '{id}' not found." });
+});
+
+// Submit new repair request
+api.MapPost("/requests", async (CreateRepairRequestDto dto, DatabaseService db, EmailService email) =>
+{
+    var errors = new List<string>();
+    if (string.IsNullOrWhiteSpace(dto.CustomerName) || dto.CustomerName.Trim().Length > 100)
+        errors.Add("Customer name is required (max 100 characters).");
+    if (!IsValidEmail(dto.CustomerEmail))
+        errors.Add("A valid customer email address is required.");
+    if (!DatabaseService.AllowedDeviceTypes.Contains(dto.DeviceType))
+        errors.Add("Device type must be Mobile, Laptop, Tablet, or Other.");
+    if (string.IsNullOrWhiteSpace(dto.DeviceModel) || dto.DeviceModel.Trim().Length > 120)
+        errors.Add("Device brand and model is required (max 120 characters).");
+    if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 5 || dto.Description.Trim().Length > 2000)
+        errors.Add("Problem description must be between 5 and 2000 characters.");
+    if (!string.IsNullOrWhiteSpace(dto.Urgency) && !DatabaseService.AllowedUrgencies.Contains(dto.Urgency))
+        errors.Add("Urgency must be Standard or Express.");
+    if (!string.IsNullOrWhiteSpace(dto.AiDiagnosisSummary) && dto.AiDiagnosisSummary.Length > 1500)
+        errors.Add("AI diagnosis summary is too long.");
+
+    if (errors.Count > 0)
+    {
+        return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+    }
+
+    var created = db.CreateRequest(dto);
+    var emailStatus = await email.SendTicketConfirmationAsync(created);
+
+    return Results.Created($"/api/requests/{created.Id}", new
+    {
+        ticket = created,
+        emailNotification = emailStatus
+    });
+}).RequireRateLimiting("api-write");
+
+// Update repair request status (Admin)
+api.MapPatch("/requests/{id}/status", (string id, UpdateStatusDto dto, HttpRequest req, DatabaseService db, AuthService auth) =>
+{
+    if (!auth.IsRequestAuthorized(req))
+    {
+        return Results.Json(new { error = "Admin authentication required." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    if (!DatabaseService.AllowedStatuses.Contains(dto.Status))
+    {
+        return Results.BadRequest(new { error = "Status must be Pending, In Progress, or Completed." });
+    }
+
+    var updated = db.UpdateStatus(id, dto.Status);
+    return updated is not null
+        ? Results.Ok(updated)
+        : Results.NotFound(new { error = $"Repair request '{id}' not found." });
+});
+
+// Delete repair request (Admin)
+api.MapDelete("/requests/{id}", (string id, HttpRequest req, DatabaseService db, AuthService auth) =>
+{
+    if (!auth.IsRequestAuthorized(req))
+    {
+        return Results.Json(new { error = "Admin authentication required." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    return db.DeleteRequest(id)
+        ? Results.Ok(new { deleted = true, id })
+        : Results.NotFound(new { error = $"Repair request '{id}' not found." });
+});
+
+// Reset demo requests (Admin)
+api.MapPost("/requests/reset", (HttpRequest req, DatabaseService db, AuthService auth) =>
+{
+    if (!auth.IsRequestAuthorized(req))
+    {
+        return Results.Json(new { error = "Admin authentication required." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    if (!demoEnabled)
+    {
+        return Results.Json(new { error = "Demo reset is disabled." }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    db.ResetDemoRequests();
+    return Results.Ok(db.GetRequests(null, "All", "All"));
+});
+
+app.Run();

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repair Instead of Replace | Sustainable Device Repair</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Repair Instead of Replace</span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="navLinks">
+          <li><a href="index.html" class="active">Home</a></li>
+          <li><a href="repair.html">Repair</a></li>
+          <li><a href="about.html">About</a></li>
+          <li class="nav-cta">
+            <a href="repair.html" class="btn btn-primary btn-sm">Estimate &amp; Request</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section / Project Introduction -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="section-tag">Sustainable Technology Initiative</span>
+          <h1>Give Your Electronics a <span>Second Life</span></h1>
+          <p class="hero-lead">
+            <strong>Repair Instead of Replace</strong> helps you diagnose device problems,
+            estimate fair repair costs, and compare repairing versus buying new—saving money
+            while reducing electronic waste.
+          </p>
+
+          <div class="hero-actions">
+            <a href="repair.html" class="btn btn-primary btn-lg">Start a Repair Request</a>
+            <a href="about.html" class="btn btn-secondary btn-lg">Why Repair Matters</a>
+          </div>
+
+          <div class="hero-metrics">
+            <div>
+              <div class="metric-value">Up to 97%</div>
+              <div class="metric-label">Estimated savings vs replacement</div>
+            </div>
+            <div>
+              <div class="metric-value">62M+ Tons</div>
+              <div class="metric-label">Global e-waste generated yearly</div>
+            </div>
+            <div>
+              <div class="metric-value">+3 Years</div>
+              <div class="metric-label">Extra device lifespan after repair</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Comparison Preview Card -->
+        <div class="hero-card" aria-label="Sample Repair vs Replacement Comparison">
+          <div class="hero-card-header">
+            <div>
+              <h2 style="font-size: 1.15rem;">Quick Impact Snapshot</h2>
+              <p style="font-size: 0.85rem; color: var(--text-muted);">Example: Laptop Battery Replacement</p>
+            </div>
+            <span class="badge-eco">Eco Choice</span>
+          </div>
+
+          <div class="comparison-mini">
+            <div class="mini-row highlight">
+              <div>
+                <strong>Repair Existing Laptop</strong>
+                <span>New battery + diagnostics • 210 kg CO2 avoided</span>
+              </div>
+              <div class="mini-price">₹3,000–₹6,500</div>
+            </div>
+
+            <div class="mini-row">
+              <div>
+                <strong>Buy New Replacement</strong>
+                <span>High manufacturing footprint • +1.85 kg e-waste</span>
+              </div>
+              <div class="mini-price replace">₹65,000</div>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+            <span style="font-size: 0.88rem; color: var(--green-800); font-weight: 600;">
+              Try the live estimator with your own device
+            </span>
+            <a href="repair.html" class="btn btn-secondary btn-sm">Open Estimator →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Devices -->
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Supported Devices</span>
+          <h2>Devices We Help You Repair</h2>
+          <p>Select your device category on our Repair page to get an instant cost estimate and environmental savings breakdown.</p>
+        </div>
+
+        <div class="grid-4">
+          <a href="repair.html?device=Mobile" class="card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
+            </div>
+            <h3>Mobile</h3>
+            <p>Cracked screens, aging batteries, charging ports, speakers, and camera module repairs.</p>
+          </a>
+
+          <a href="repair.html?device=Laptop" class="card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="12" rx="2" />
+                <line x1="2" y1="20" x2="22" y2="20" />
+              </svg>
+            </div>
+            <h3>Laptop</h3>
+            <p>Display replacements, battery swaps, overheating fixes, keyboard repairs, and SSD upgrades.</p>
+          </a>
+
+          <a href="repair.html?device=Tablet" class="card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="2" width="16" height="20" rx="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
+            </div>
+            <h3>Tablet</h3>
+            <p>Touch digitizer glass, USB-C/Lightning port repairs, battery health restoration, and OS fixes.</p>
+          </a>
+
+          <a href="repair.html?device=Other" class="card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+              </svg>
+            </div>
+            <h3>Other</h3>
+            <p>Headphones, smartwatches, e-readers, monitors, gaming controllers, and desktop accessories.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Simple 3-Step Workflow</span>
+          <h2>How Repair Instead of Replace Works</h2>
+          <p>From describing your device problem to tracking repair completion.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3>Describe Device &amp; Problem</h3>
+            <p>Choose Mobile, Laptop, Tablet, or Other, pick an issue category, and write a clear description of the fault.</p>
+          </div>
+
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3>Compare Cost &amp; CO2 Impact</h3>
+            <p>Instantly view the estimated repair price alongside the replacement cost, e-waste saved, and carbon footprint.</p>
+          </div>
+
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3>Submit &amp; Track Request</h3>
+            <p>Submit your request to receive a ticket ID and our team will update the repair status.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Call to Action -->
+    <section class="section section-green">
+      <div class="container" style="text-align: center; max-width: 720px;">
+        <h2 style="font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 0.85rem;">
+          Ready to Fix Instead of Discard?
+        </h2>
+        <p style="color: var(--text-body); margin-bottom: 1.75rem;">
+          Every repaired device keeps toxic metals out of landfills and saves rare earth materials. Get your free repair estimate in seconds.
+        </p>
+        <div style="display: flex; justify-content: center; gap: 0.9rem; flex-wrap: wrap;">
+          <a href="repair.html" class="btn btn-primary btn-lg">Estimate Repair Cost</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>Repair Instead of Replace</h4>
+          <p style="font-size: 0.92rem; max-width: 340px;">
+            Empowering everyday users to extend the life of their electronics through transparent repair estimates and sustainable tech choices.
+          </p>
+        </div>
+        <div>
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="repair.html">Repair &amp; Estimator</a></li>
+            <li><a href="about.html">About &amp; Sustainability</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Supported Devices</h4>
+          <ul>
+            <li><a href="repair.html?device=Mobile">Mobile Repair</a></li>
+            <li><a href="repair.html?device=Laptop">Laptop Repair</a></li>
+            <li><a href="repair.html?device=Tablet">Tablet Repair</a></li>
+            <li><a href="repair.html?device=Other">Other Electronics</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Repair Instead of Replace. Built for a greener digital future.</span>
+        <span>Green &amp; Sustainable Technology Project</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

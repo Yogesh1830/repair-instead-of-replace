@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard | Repair Instead of Replace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Repair Instead of Replace</span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="navLinks">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="repair.html">Repair</a></li>
+          <li><a href="dashboard.html" class="active">Dashboard</a></li>
+          <li><a href="about.html">About</a></li>
+          <li class="nav-cta">
+            <a href="repair.html" class="btn btn-primary btn-sm">Estimate &amp; Request</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Page Banner -->
+    <section class="page-banner">
+      <div class="container">
+        <h1>Admin Repair Dashboard</h1>
+        <p>Manage submitted device repair requests, update repair progress, and track collective cost and e-waste savings.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <!-- Auth Status / Configuration Banner -->
+        <div id="authStatusBanner" class="auth-banner" style="display: none;">
+          <span id="authStatusText"></span>
+          <button type="button" id="logoutBtn" class="btn btn-outline btn-sm" style="display: none;">Sign Out</button>
+        </div>
+
+        <!-- Admin Login Card (shown when ADMIN_PASSWORD is enabled and user is not authenticated) -->
+        <div id="adminLoginCard" class="login-card" style="display: none;">
+          <span class="section-tag">Protected Dashboard</span>
+          <h2 style="font-size: 1.4rem; margin-bottom: 0.4rem;">Admin Sign In</h2>
+          <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
+            Sign in to manage repair requests.
+          </p>
+          <form id="adminLoginForm">
+            <div class="form-group">
+              <label class="form-label" for="adminUsername">Username</label>
+              <input type="text" id="adminUsername" class="form-control" autocomplete="username" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="adminPassword">Password</label>
+              <input type="password" id="adminPassword" class="form-control" placeholder="Enter admin password" required />
+            </div>
+            <p id="loginErrorText" style="color: var(--red-700); font-size: 0.88rem; margin-bottom: 0.85rem; display: none;"></p>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In to Dashboard</button>
+          </form>
+        </div>
+
+        <div id="dashboardContent">
+          <!-- KPI Summary Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Requests</div>
+            <div class="kpi-value" id="kpiTotal">0</div>
+            <div class="kpi-sub" id="kpiPendingSub">0 pending review</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Active &amp; Completed</div>
+            <div class="kpi-value" id="kpiCompleted">0</div>
+            <div class="kpi-sub" id="kpiProgressSub">0 in progress</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Est. Money Saved</div>
+            <div class="kpi-value" id="kpiMoneySaved">₹0</div>
+            <div class="kpi-sub">Compared to buying new</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">CO2 &amp; E-Waste Avoided</div>
+            <div class="kpi-value" id="kpiCo2Saved">0 kg</div>
+            <div class="kpi-sub" id="kpiEwasteSub">0 kg e-waste prevented</div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Toolbar -->
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <input
+              type="search"
+              id="searchInput"
+              class="form-control search-input"
+              placeholder="Search by ticket ID, customer, model, or issue..."
+              aria-label="Search repair requests"
+            />
+
+            <select id="deviceFilter" class="form-control" aria-label="Filter by device type">
+              <option value="All">All Devices</option>
+              <option value="Mobile">Mobile</option>
+              <option value="Laptop">Laptop</option>
+              <option value="Tablet">Tablet</option>
+              <option value="Other">Other</option>
+            </select>
+
+            <select id="statusFilter" class="form-control" aria-label="Filter by status">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+
+          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+            <a href="repair.html" class="btn btn-primary btn-sm">+ New Request</a>
+            <button type="button" id="resetDemoBtn" class="btn btn-outline btn-sm" style="display: none;">Reset Demo Data</button>
+          </div>
+        </div>
+
+        <!-- Submitted Requests Table -->
+        <div class="table-card">
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Customer</th>
+                  <th>Device</th>
+                  <th>Problem Description</th>
+                  <th>Repair vs Replace</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="requestsTableBody">
+                <!-- Populated dynamically by js/dashboard.js -->
+              </tbody>
+            </table>
+          </div>
+
+          <div id="emptyState" class="empty-state" style="display: none;">
+            <p style="font-size: 1.05rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem;">
+              No matching repair requests found
+            </p>
+            <p style="margin-bottom: 1rem;">Try adjusting your search or filter, or submit a new device repair request.</p>
+            <a href="repair.html" class="btn btn-primary btn-sm">Submit Repair Request</a>
+          </div>
+        </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Request Details Modal -->
+  <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <span class="ticket-id" id="modalTicketId">RIR-1041</span>
+          <h2 id="modalTitle" style="font-size: 1.2rem; margin-top: 0.35rem;">Repair Request Details</h2>
+        </div>
+        <button type="button" id="closeModalBtn" class="btn btn-outline btn-sm" aria-label="Close details">Close</button>
+      </div>
+
+      <div id="modalContent" style="display: grid; gap: 0.75rem; font-size: 0.94rem;">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>Repair Instead of Replace</h4>
+          <p style="font-size: 0.92rem; max-width: 340px;">
+            Empowering everyday users to extend the life of their electronics through transparent repair estimates and sustainable tech choices.
+          </p>
+        </div>
+        <div>
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="repair.html">Repair &amp; Estimator</a></li>
+            <li><a href="dashboard.html">Admin Dashboard</a></li>
+            <li><a href="about.html">About &amp; Sustainability</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Supported Devices</h4>
+          <ul>
+            <li><a href="repair.html?device=Mobile">Mobile Repair</a></li>
+            <li><a href="repair.html?device=Laptop">Laptop Repair</a></li>
+            <li><a href="repair.html?device=Tablet">Tablet Repair</a></li>
+            <li><a href="repair.html?device=Other">Other Electronics</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Repair Instead of Replace. Built for a greener digital future.</span>
+        <span>Green &amp; Sustainable Technology Project</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

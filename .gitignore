@@ -1,0 +1,12 @@
+# Environment secrets & local database
+backend/.env
+backend/data/
+
+# .NET build artifacts
+backend/bin/
+backend/obj/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Repair Instead of Replace - Shared UI Interactions
+   ========================================================================== */
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMobileNav();
+  initFaqAccordion();
+});
+
+/**
+ * Toggle mobile navigation menu on small screens.
+ */
+function initMobileNav() {
+  const toggleBtn = document.getElementById('menuToggle');
+  const navLinks = document.getElementById('navLinks');
+
+  if (!toggleBtn || !navLinks) return;
+
+  toggleBtn.addEventListener('click', () => {
+    const isOpen = navLinks.classList.toggle('open');
+    toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  // Close mobile menu when a link is clicked
+  navLinks.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => {
+      navLinks.classList.remove('open');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+}
+
+/**
+ * Expand/collapse FAQ items on the About page.
+ */
+function initFaqAccordion() {
+  const faqItems = document.querySelectorAll('.faq-item');
+  if (!faqItems.length) return;
+
+  faqItems.forEach((item) => {
+    const btn = item.querySelector('.faq-question');
+    if (!btn) return;
+
+    btn.setAttribute('aria-expanded', String(item.classList.contains('open')));
+
+    btn.addEventListener('click', () => {
+      const isCurrentlyOpen = item.classList.contains('open');
+      faqItems.forEach((el) => {
+        el.classList.remove('open');
+        const elBtn = el.querySelector('.faq-question');
+        if (elBtn) elBtn.setAttribute('aria-expanded', 'false');
+      });
+      if (!isCurrentlyOpen) {
+        item.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+}
+
+/**
+ * Show a temporary toast message in the bottom-right corner.
+ */
+function showToast(message) {
+  let toast = document.getElementById('appToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'appToast';
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+  }
+
+  toast.textContent = message;
+  toast.classList.add('show');
+
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 4500);
+}
+
+/**
+ * Format an ISO date string into a readable short date.
+ */
+function formatShortDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return 'Recent';
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+}
+
+/**
+ * Escape HTML special characters before injecting user input into templates.
+ */
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text == null ? '' : String(text);
+  return div.innerHTML;
+}

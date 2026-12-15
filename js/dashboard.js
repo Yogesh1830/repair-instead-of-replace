@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <td>
               <strong style="color: var(--text-dark);">${escapeHtml(req.customerName)}</strong>
               <div style="font-size: 0.82rem; color: var(--text-muted);">${escapeHtml(req.customerEmail)}</div>
+              ${req.customerPhone ? `<div style="font-size: 0.82rem; color: var(--text-muted);">${escapeHtml(req.customerPhone)}</div>` : ''}
             </td>
             <td>
               <span class="device-badge">${escapeHtml(req.deviceType)}</span>
@@ -216,7 +217,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="mini-row">
           <div>
             <strong>${escapeHtml(ticket.customerName)}</strong>
-            <span>${escapeHtml(ticket.customerEmail)}</span>
+            <span>${escapeHtml(ticket.customerEmail)}${ticket.customerPhone ? ' &middot; ' + escapeHtml(ticket.customerPhone) : ''}</span>
+            ${ticket.customerAddress ? `<span>${escapeHtml(ticket.customerAddress)}</span>` : ''}
           </div>
           <span class="device-badge">${escapeHtml(ticket.deviceType)}</span>
         </div>

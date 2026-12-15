@@ -22,6 +22,13 @@ Vercel shows the pages. Render runs the C# backend (/api).
 - Registered technicians are stored in the same SQLite file, so they are also erased on every restart or redeploy.
   Set DB_PATH to a file on a paid disk (or move to a hosted database) before real technicians sign up.
 
+## Customer accounts
+- Customers create a free account (name, mobile, email, address, city, PIN code, password) from Login > Customer Login.
+- A login is required only to submit a repair request. Browsing, the cost estimator and AI Diagnosis stay free.
+- Customer sessions last 7 days. Set AUTH_SECRET on Render, otherwise everyone is signed out on every restart.
+- Accounts live in the same SQLite file as tickets, so the free-plan warning above applies to them too.
+- The assigned technician (and the admin dashboard) sees the customer's phone and address on each request.
+
 ## Technician requests
 - Customers pick a technician (or "Best available") on the repair form. "Best available" chooses a technician whose
   speciality fits the device and who has the fewest open jobs, with ties broken randomly.

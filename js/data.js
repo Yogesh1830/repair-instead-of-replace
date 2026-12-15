@@ -162,6 +162,7 @@ async function fetchRequestById(ticketId) {
 async function createRepairRequestApi(payload) {
   return apiFetch('/api/requests', {
     method: 'POST',
+    headers: getCustomerHeaders(),
     body: JSON.stringify(payload)
   });
 }
@@ -228,4 +229,48 @@ async function markTechnicianJobsSeenApi() {
 
 async function deleteTechnicianAccountApi() {
   return apiFetch('/api/technician/me', { method: 'DELETE', headers: getTechHeaders() });
+}
+
+/* ---------------- Customers ---------------- */
+// Kept in localStorage (not sessionStorage) so customers stay signed in between visits for 7 days.
+const CUSTOMER_TOKEN_KEY = 'rir_customer_token';
+const CUSTOMER_NAME_KEY = 'rir_customer_name';
+
+function getCustomerToken() {
+  try { return localStorage.getItem(CUSTOMER_TOKEN_KEY); } catch { return null; }
+}
+function getCustomerName() {
+  try { return localStorage.getItem(CUSTOMER_NAME_KEY) || ''; } catch { return ''; }
+}
+function setCustomerSession(token, name) {
+  try {
+    localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+    localStorage.setItem(CUSTOMER_NAME_KEY, name || '');
+  } catch {}
+}
+function clearCustomerSession() {
+  try {
+    localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+    localStorage.removeItem(CUSTOMER_NAME_KEY);
+  } catch {}
+}
+function getCustomerHeaders() {
+  const token = getCustomerToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function customerRegisterApi(payload) {
+  return apiFetch('/api/customers/register', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+async function customerLoginApi(identifier, password) {
+  return apiFetch('/api/customers/login', { method: 'POST', body: JSON.stringify({ identifier, password }) });
+}
+
+async function fetchCustomerMeApi() {
+  return apiFetch('/api/customer/me', { headers: getCustomerHeaders() });
+}
+
+async function updateCustomerApi(payload) {
+  return apiFetch('/api/customer/me', { method: 'PUT', headers: getCustomerHeaders(), body: JSON.stringify(payload) });
 }

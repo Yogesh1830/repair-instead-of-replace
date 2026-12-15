@@ -31,7 +31,8 @@ function renderJobs(jobs) {
       </div>
       <p class="job-line"><strong>${esc(t.deviceType)}</strong> &middot; ${esc(t.deviceModel)} &middot; ${esc(t.issueLabel)} &middot; ${esc(t.urgency)}</p>
       <p class="job-desc">${esc(t.description)}</p>
-      <p class="job-meta">Customer: ${esc(t.customerName)} &middot; <a href="mailto:${esc(t.customerEmail)}">${esc(t.customerEmail)}</a> &middot; ${esc(new Date(t.submittedAt).toLocaleString('en-IN'))}</p>
+      <p class="job-meta">Customer: ${esc(t.customerName)} &middot; ${t.customerPhone ? `<a href="tel:${esc(t.customerPhone)}">${esc(t.customerPhone)}</a> &middot; ` : ''}<a href="mailto:${esc(t.customerEmail)}">${esc(t.customerEmail)}</a> &middot; ${esc(new Date(t.submittedAt).toLocaleString('en-IN'))}</p>
+      ${t.customerAddress ? `<p class="job-meta">Address: ${esc(t.customerAddress)}</p>` : ''}
     </article>`).join('');
 }
 

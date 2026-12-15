@@ -89,6 +89,32 @@ public class AuthService
         return true;
     }
 
+    // Customer sessions last 7 days so people do not have to sign in for every repair request.
+    public string IssueCustomerToken(string customerId)
+    {
+        var payloadObj = new
+        {
+            sub = customerId,
+            role = "customer",
+            exp = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds()
+        };
+        var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payloadObj)));
+        return $"{payloadB64}.{ComputeHmac(payloadB64)}";
+    }
+
+    public bool TryGetCustomerId(HttpRequest request, out string customerId)
+    {
+        customerId = string.Empty;
+        var authHeader = request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authHeader) ||
+            !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return false;
+
+        var claims = ReadClaims(authHeader["Bearer ".Length..].Trim());
+        if (claims is null || claims.Value.Role != "customer" || string.IsNullOrEmpty(claims.Value.Sub)) return false;
+        customerId = claims.Value.Sub;
+        return true;
+    }
+
     private (string Role, string Sub)? ReadClaims(string? token)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
@@ -114,7 +140,7 @@ public class AuthService
         }
     }
 
-    // PBKDF2 password hashing for technician accounts (salt + hash stored as hex)
+    // PBKDF2 password hashing for technician and customer accounts (salt + hash stored as hex)
     public static (string Salt, string Hash) HashPassword(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(16);

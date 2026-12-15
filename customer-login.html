@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Login | Repair Instead of Replace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Repair Instead of Replace</span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="navLinks">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="repair.html">Repair</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="technicians.html">Technicians</a></li>
+          <li class="nav-login">
+            <button type="button" class="btn btn-secondary btn-sm nav-login-btn" id="loginMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="loginMenu">Login &#9662;</button>
+            <ul class="login-menu" id="loginMenu">
+              <li><a href="customer-login.html">Customer Login</a></li>
+              <li><a href="dashboard.html">Admin Login</a></li>
+              <li><a href="technician-login.html">Technician Login</a></li>
+            </ul>
+          </li>
+          <li class="nav-cta">
+            <a href="repair.html" class="btn btn-primary btn-sm">Estimate &amp; Request</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <h1>Customer Login</h1>
+        <p>Log in to submit repair requests and track them. Browsing, cost estimates and AI Diagnosis stay free without an account.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container login-wrap">
+        <!-- Signed-out: sign in / create account -->
+        <div class="panel" id="authCard">
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true" aria-controls="loginPanel">Sign in</button>
+            <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false" aria-controls="registerPanel">Create account</button>
+          </div>
+
+          <div class="login-error" id="authError" role="alert"></div>
+          <div class="login-info" id="authNotice" role="status" hidden></div>
+
+          <form id="loginForm" novalidate>
+            <div id="loginPanel" role="tabpanel">
+              <div class="form-group">
+                <label class="form-label" for="loginIdentifier">Mobile number or email</label>
+                <input class="form-control" id="loginIdentifier" type="text" autocomplete="username" placeholder="10-digit mobile or email address" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="loginPassword">Password</label>
+                <input class="form-control" id="loginPassword" type="password" autocomplete="current-password" required />
+              </div>
+              <button class="btn btn-primary btn-lg" type="submit" style="width:100%">Sign In</button>
+              <p class="login-note">New here? <a href="#" id="toRegister"><strong>Create a free account</strong></a>.</p>
+            </div>
+          </form>
+
+          <form id="registerForm" novalidate hidden>
+            <div id="registerPanel" role="tabpanel">
+              <div class="form-group">
+                <label class="form-label" for="regName">Full name <span class="required">*</span></label>
+                <input class="form-control" id="regName" type="text" autocomplete="name" maxlength="80" placeholder="e.g., Alex Morgan" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="regPhone">Mobile number <span class="required">*</span></label>
+                  <input class="form-control" id="regPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="regEmail">Email address <span class="required">*</span></label>
+                  <input class="form-control" id="regEmail" type="email" autocomplete="email" maxlength="150" placeholder="e.g., alex@example.com" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="regAddress">Address <span class="required">*</span></label>
+                <input class="form-control" id="regAddress" type="text" autocomplete="street-address" maxlength="180" placeholder="House / flat no., street, area" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="regCity">City / locality <span class="required">*</span></label>
+                  <input class="form-control" id="regCity" type="text" autocomplete="address-level2" maxlength="70" placeholder="e.g., Mysuru" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="regPincode">PIN code <span class="required">*</span></label>
+                  <input class="form-control" id="regPincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="6 digits" required />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="regPassword">Password <span class="required">*</span></label>
+                  <input class="form-control" id="regPassword" type="password" autocomplete="new-password" minlength="8" maxlength="64" placeholder="8 to 64 characters" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="regPassword2">Confirm password <span class="required">*</span></label>
+                  <input class="form-control" id="regPassword2" type="password" autocomplete="new-password" maxlength="64" required />
+                </div>
+              </div>
+              <button class="btn btn-primary btn-lg" type="submit" style="width:100%">Create Account</button>
+              <p class="login-note">Your name, phone and address are shared only with the technician handling your request. Already registered? <a href="#" id="toLogin"><strong>Sign in</strong></a>.</p>
+            </div>
+          </form>
+        </div>
+
+        <!-- Signed-in: account, profile and own requests -->
+        <div class="panel" id="accountCard" hidden>
+          <h2 class="panel-title">Welcome, <span id="acctName"></span></h2>
+          <div class="login-info" id="profileNotice" role="status" hidden></div>
+
+          <div class="acct-actions" style="margin-bottom:1rem">
+            <a class="btn btn-primary btn-sm" href="repair.html">Submit a repair request</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn">Sign out</button>
+          </div>
+
+          <h3 class="job-heading">Your repair requests</h3>
+          <div id="requestsList" aria-live="polite"></div>
+
+          <h3 class="job-heading">Your details</h3>
+          <div class="login-error" id="profileError" role="alert"></div>
+          <form id="profileForm" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="pfName">Full name</label>
+              <input class="form-control" id="pfName" type="text" maxlength="80" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="pfPhone">Mobile number</label>
+                <input class="form-control" id="pfPhone" type="tel" inputmode="tel" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pfEmail">Email address</label>
+                <input class="form-control" id="pfEmail" type="email" maxlength="150" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pfAddress">Address</label>
+              <input class="form-control" id="pfAddress" type="text" maxlength="180" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="pfCity">City / locality</label>
+                <input class="form-control" id="pfCity" type="text" maxlength="70" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pfPincode">PIN code</label>
+                <input class="form-control" id="pfPincode" type="text" inputmode="numeric" maxlength="6" required />
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="submit" id="profileSaveBtn">Save details</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>Repair Instead of Replace</h4>
+          <p style="font-size: 0.92rem; max-width: 340px;">
+            Empowering everyday users to extend the life of their electronics through transparent repair estimates and sustainable tech choices.
+          </p>
+        </div>
+        <div>
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="repair.html">Repair &amp; Estimator</a></li>
+            <li><a href="about.html">About &amp; Sustainability</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Supported Devices</h4>
+          <ul>
+            <li><a href="repair.html?device=Mobile">Mobile Repair</a></li>
+            <li><a href="repair.html?device=Laptop">Laptop Repair</a></li>
+            <li><a href="repair.html?device=Tablet">Tablet Repair</a></li>
+            <li><a href="repair.html?device=Other">Other Electronics</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Repair Instead of Replace. Built for a greener digital future.</span>
+        <span>Green &amp; Sustainable Technology Project</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/customer-login.js"></script>
+</body>
+</html>

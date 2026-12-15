@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const aiDiagnosisCard = document.getElementById('aiDiagnosisCard');
   const technicianSelect = document.getElementById('technicianSelect');
   const technicianHint = document.getElementById('technicianHint');
+  const accountBox = document.getElementById('accountBox');
 
   if (!form) return;
 
@@ -25,6 +26,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   let isDiagnosing = false;
   let isSubmitting = false;
   let lastAiDiagnosisSummary = null;
+  let currentCustomer = null;
+
+  const DRAFT_KEY = 'rir_repair_draft';
+  const LOGIN_URL = 'customer-login.html?next=repair.html';
 
   // Load device catalog from backend SQLite database
   try {
@@ -32,6 +37,78 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (err) {
     showToast(err.message);
   }
+
+  // ----- Login gate: AI Diagnosis + estimates are free, submitting a request needs an account -----
+  function saveDraft() {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+        deviceType: getSelectedDevice(),
+        deviceModel: document.getElementById('deviceModel').value,
+        issueKey: issueSelect.value,
+        urgency: urgencySelect.value,
+        description: document.getElementById('problemDescription').value,
+        technicianId: technicianSelect ? technicianSelect.value : 'auto'
+      }));
+    } catch {}
+  }
+
+  function readDraft() {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      sessionStorage.removeItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function updateSubmitLabel() {
+    if (submitBtn) submitBtn.textContent = currentCustomer ? 'Submit Repair Request' : 'Log in to Submit Request';
+  }
+
+  function renderAccountBox() {
+    if (!accountBox) return;
+    if (currentCustomer) {
+      const c = currentCustomer;
+      accountBox.innerHTML = `
+        <div class="account-strip">
+          <strong>${escapeHtml(c.name)}</strong>
+          <div class="acct-line">
+            <span>${escapeHtml(c.email)}</span>
+            <span>+91 ${escapeHtml(c.phone)}</span>
+            <span>${escapeHtml(c.address)}, ${escapeHtml(c.city)} - ${escapeHtml(c.pincode)}</span>
+          </div>
+          <div class="acct-links"><a href="customer-login.html">Edit my details</a></div>
+        </div>`;
+    } else {
+      accountBox.innerHTML = `
+        <div class="login-gate">
+          <strong>Login required to submit a request</strong>
+          <p>Cost estimates and AI Diagnosis are free to use. To send your request to a technician, please log in or create a free account. What you have filled in below will be kept.</p>
+          <div class="gate-actions">
+            <a class="btn btn-primary btn-sm" href="${LOGIN_URL}" data-gate>Log in</a>
+            <a class="btn btn-secondary btn-sm" href="${LOGIN_URL}&tab=register" data-gate>Create account</a>
+          </div>
+        </div>`;
+      accountBox.querySelectorAll('[data-gate]').forEach((a) => a.addEventListener('click', saveDraft));
+    }
+    updateSubmitLabel();
+  }
+
+  async function loadCustomer() {
+    currentCustomer = null;
+    if (getCustomerToken()) {
+      try {
+        const data = await fetchCustomerMeApi();
+        currentCustomer = data.customer;
+      } catch (err) {
+        if (err.status === 401) clearCustomerSession();
+      }
+    }
+    renderAccountBox();
+  }
+
+  await loadCustomer();
 
   // Pre-select device if ?device=Laptop etc. is passed in the URL
   const params = new URLSearchParams(window.location.search);
@@ -156,6 +233,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   urgencySelect.addEventListener('change', updateEstimatorAndComparison);
   deviceRadios.forEach((radio) => radio.addEventListener('change', loadTechnicians));
 
+  // Bring back what the visitor typed before they were sent to log in
+  const draft = readDraft();
+  if (draft) {
+    const radio = Array.from(deviceRadios).find((r) => r.value === draft.deviceType);
+    if (radio) radio.checked = true;
+    document.getElementById('deviceModel').value = draft.deviceModel || '';
+    document.getElementById('problemDescription').value = draft.description || '';
+    if (draft.issueKey) issueSelect.value = draft.issueKey;
+    if (draft.urgency) urgencySelect.value = draft.urgency;
+    await loadTechnicians();
+    if (technicianSelect && draft.technicianId &&
+        Array.from(technicianSelect.options).some((o) => o.value === draft.technicianId)) {
+      technicianSelect.value = draft.technicianId;
+    }
+  }
+
   // Real AI Diagnosis via POST /api/ai/diagnose (Google Gemini)
   if (aiDiagnoseBtn && aiDiagnosisCard) {
     function renderAiDiagnosis(d) {
@@ -232,11 +325,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    // Not signed in: keep the form and send them to log in first
+    if (!currentCustomer) {
+      saveDraft();
+      window.location.href = `${LOGIN_URL}&notice=required`;
+      return;
+    }
     isSubmitting = true;
 
     const requestPayload = {
-      customerName: document.getElementById('customerName').value.trim(),
-      customerEmail: document.getElementById('customerEmail').value.trim(),
       deviceType: getSelectedDevice(),
       deviceModel: document.getElementById('deviceModel').value.trim(),
       issueKey: issueSelect.value,
@@ -257,7 +355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const emailInfo = result.emailNotification;
 
       let confirmationMsg =
-        `Ticket ${createdTicket.id} for your ${createdTicket.deviceType} (${createdTicket.deviceModel}) has been saved to the database with an estimated repair cost of ${formatINR(createdTicket.estMin)}–${formatINR(createdTicket.estMax)}.`;
+        `Ticket ${createdTicket.id} for your ${createdTicket.deviceType} (${createdTicket.deviceModel}) has been saved with an estimated repair cost of ${formatINR(createdTicket.estMin)}–${formatINR(createdTicket.estMax)}. You can follow it any time under Login > My Account.`;
 
       if (emailInfo && emailInfo.sent) {
         confirmationMsg += ` ${emailInfo.message}`;
@@ -283,12 +381,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       await updateEstimatorAndComparison();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      if (err.status === 401) {
+        // Session expired while the form was open: keep the form and ask them to log in again
+        clearCustomerSession();
+        saveDraft();
+        window.location.href = `${LOGIN_URL}&notice=required`;
+        return;
+      }
       showToast(err.message);
     } finally {
       isSubmitting = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Repair Request';
+        updateSubmitLabel();
       }
     }
   });
@@ -296,7 +401,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (submitAnotherBtn) {
     submitAnotherBtn.addEventListener('click', () => {
       successAlert.classList.remove('show');
-      document.getElementById('customerName').focus();
+      document.getElementById('deviceModel').focus();
     });
   }
 

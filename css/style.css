@@ -1361,3 +1361,26 @@ tbody tr:hover {
 .job-status { margin-left: auto; }
 .job-line, .job-desc, .job-meta { margin: 0.25rem 0; font-size: 0.9rem; }
 .job-meta { color: var(--text-muted); font-size: 0.8rem; }
+
+/* ==========================================================================
+   Customer login / account page
+   ========================================================================== */
+.login-wrap { max-width: 560px; margin: 0 auto; }
+.login-error { display: none; background: var(--red-100); color: var(--red-700); border-radius: var(--radius-sm); padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-size: 0.9rem; }
+.login-info { background: var(--green-100, #dcfce7); color: var(--green-900); border-radius: var(--radius-sm); padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-size: 0.9rem; font-weight: 600; }
+.login-info[hidden] { display: none; }
+.login-note { font-size: 0.85rem; color: var(--text-muted); margin-top: 1rem; }
+.acct-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 1.25rem; padding: 0.3rem; background: var(--bg-page); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.auth-tab { border: 0; background: transparent; padding: 0.6rem 0.5rem; border-radius: var(--radius-sm); font: inherit; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.auth-tab.active { background: var(--white); color: var(--green-900); box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.12)); }
+.auth-tab:focus-visible { outline: 2px solid var(--green-700); outline-offset: 1px; }
+
+/* Account strip + login gate on the repair form */
+.account-strip { border: 1px solid var(--border-light); background: var(--bg-page); border-radius: var(--radius-sm); padding: 0.75rem 0.95rem; font-size: 0.92rem; }
+.account-strip .acct-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.85rem; }
+.account-strip .acct-links { margin-top: 0.4rem; font-size: 0.82rem; }
+.login-gate { border: 1px dashed var(--green-700); background: var(--green-50, #f0fdf4); border-radius: var(--radius-sm); padding: 0.9rem 1rem; }
+.login-gate p { margin: 0.3rem 0 0.7rem; font-size: 0.9rem; color: var(--text-body); }
+.login-gate .gate-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+@media (max-width: 520px) { .login-wrap .form-row { grid-template-columns: 1fr; } }

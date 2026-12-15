@@ -40,6 +40,7 @@
           <li class="nav-login">
             <button type="button" class="btn btn-secondary btn-sm nav-login-btn" id="loginMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="loginMenu">Login &#9662;</button>
             <ul class="login-menu" id="loginMenu">
+              <li><a href="customer-login.html">Customer Login</a></li>
               <li><a href="dashboard.html">Admin Login</a></li>
               <li><a href="technician-login.html">Technician Login</a></li>
             </ul>
@@ -134,17 +135,10 @@
                 </div>
               </div>
 
-              <!-- Customer Info -->
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="customerName">Your Name <span class="required">*</span></label>
-                  <input type="text" id="customerName" class="form-control" placeholder="e.g., Alex Morgan" required />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="customerEmail">Email Address <span class="required">*</span></label>
-                  <input type="email" id="customerEmail" class="form-control" placeholder="e.g., alex@example.com" required />
-                </div>
+              <!-- Account: login is required to submit; AI Diagnosis and estimates stay free -->
+              <div class="form-group">
+                <label class="form-label">Your Account <span class="required">*</span></label>
+                <div id="accountBox" aria-live="polite"></div>
               </div>
 
               <!-- Device Model & Issue Category -->
@@ -196,7 +190,7 @@
                 </select>
                 <small id="technicianHint" style="display: block; margin-top: 0.35rem; color: var(--text-muted);">
                   Pick your favourite technician, or leave this on &ldquo;Best available&rdquo; and we will choose one for you.
-                  Your name, email and problem details are shared with the technician.
+                  Your name, phone, address and problem details are shared with the technician.
                 </small>
               </div>
 

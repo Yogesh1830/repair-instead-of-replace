@@ -49,6 +49,9 @@ public class EmailService
                 Credentials = new NetworkCredential(_user, _pass)
             };
 
+            var custPhone = string.IsNullOrWhiteSpace(ticket.CustomerPhone) ? "not provided" : ticket.CustomerPhone;
+            var custAddress = string.IsNullOrWhiteSpace(ticket.CustomerAddress) ? "not provided" : ticket.CustomerAddress;
+
             using var message = new MailMessage(_from!, techEmail)
             {
                 Subject = $"New repair request {ticket.Id}: {ticket.DeviceType} - {ticket.IssueLabel}",
@@ -59,6 +62,8 @@ public class EmailService
 
                     - Ticket ID: {ticket.Id}
                     - Customer: {ticket.CustomerName} ({ticket.CustomerEmail})
+                    - Customer phone: {custPhone}
+                    - Customer address: {custAddress}
                     - Device: {ticket.DeviceType} ({ticket.DeviceModel})
                     - Issue: {ticket.IssueLabel}
                     - Priority: {ticket.Urgency}

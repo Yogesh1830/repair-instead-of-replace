@@ -54,7 +54,10 @@ public record RepairRequestRecord(
     string? AiDiagnosisSummary,
     string? TechnicianId = null,
     string? TechnicianName = null,
-    bool TechAutoAssigned = false
+    bool TechAutoAssigned = false,
+    string? CustomerId = null,
+    string? CustomerPhone = null,
+    string? CustomerAddress = null
 );
 
 public record DashboardStats(
@@ -160,4 +163,52 @@ public class TechnicianLoginDto
 {
     public string Phone { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+}
+
+// ---------------- Customers ----------------
+
+// Phone is the plain 10-digit Indian mobile number (the UI adds +91 when displaying it)
+public record CustomerPublic(
+    string Id,
+    string Name,
+    string Phone,
+    string Email,
+    string Address,
+    string City,
+    string Pincode,
+    string CreatedAt
+);
+
+public record CustomerAuthRow(
+    CustomerPublic Profile,
+    string Salt,
+    string Hash
+);
+
+public class RegisterCustomerDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Pincode { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
+public class CustomerLoginDto
+{
+    // Phone number or email address
+    public string Identifier { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
+public class UpdateCustomerDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Pincode { get; set; } = string.Empty;
 }

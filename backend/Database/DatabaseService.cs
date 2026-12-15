@@ -130,6 +130,36 @@ public class DatabaseService
             techSchemaCmd.ExecuteNonQuery();
         }
 
+        // Customer accounts: a login is required to submit a repair request
+        using (var custSchemaCmd = conn.CreateCommand())
+        {
+            custSchemaCmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS customers (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    phone TEXT NOT NULL UNIQUE,
+                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    address TEXT NOT NULL,
+                    city TEXT NOT NULL,
+                    pincode TEXT NOT NULL,
+                    pw_salt TEXT NOT NULL,
+                    pw_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                """;
+            custSchemaCmd.ExecuteNonQuery();
+        }
+
+        EnsureColumnExists(conn, "repair_requests", "customer_id", "TEXT NULL");
+        EnsureColumnExists(conn, "repair_requests", "customer_phone", "TEXT NULL");
+        EnsureColumnExists(conn, "repair_requests", "customer_address", "TEXT NULL");
+
+        using (var custIndexCmd = conn.CreateCommand())
+        {
+            custIndexCmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_requests_customer ON repair_requests (customer_id);";
+            custIndexCmd.ExecuteNonQuery();
+        }
+
         SeedCatalogIfEmpty(conn);
         if (seedDemoRequests) SeedRequestsIfEmpty(conn);
     }
@@ -516,10 +546,7 @@ public class DatabaseService
 
             var whereClause = conditions.Count > 0 ? $"WHERE {string.Join(" AND ", conditions)}" : string.Empty;
             listCmd.CommandText = $"""
-                SELECT
-                    id, customer_name, customer_email, device_type, device_model,
-                    issue_key, issue_label, description, urgency, est_min, est_max,
-                    replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis, technician_id, technician_name, tech_auto_assigned
+                SELECT {RequestColumns}
                 FROM repair_requests
                 {whereClause}
                 ORDER BY submitted_at DESC, id DESC;
@@ -539,11 +566,8 @@ public class DatabaseService
     {
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT
-                id, customer_name, customer_email, device_type, device_model,
-                issue_key, issue_label, description, urgency, est_min, est_max,
-                replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis, technician_id, technician_name, tech_auto_assigned
+        cmd.CommandText = $"""
+            SELECT {RequestColumns}
             FROM repair_requests
             WHERE id = $id
             LIMIT 1;
@@ -554,7 +578,7 @@ public class DatabaseService
         return reader.Read() ? MapRecord(reader) : null;
     }
 
-    public RepairRequestRecord CreateRequest(CreateRepairRequestDto dto, TechnicianPublic? tech = null, bool autoAssigned = false)
+    public RepairRequestRecord CreateRequest(CreateRepairRequestDto dto, TechnicianPublic? tech = null, bool autoAssigned = false, CustomerPublic? customer = null)
     {
         var estimate = CalculateEstimate(dto.DeviceType, dto.IssueKey, dto.Urgency);
         var submittedAt = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss");
@@ -575,6 +599,9 @@ public class DatabaseService
 
         var ticketId = $"RIR-{nextNum}";
 
+        var customerPhone = customer is null ? null : "+91" + customer.Phone;
+        var customerAddress = customer is null ? null : $"{customer.Address}, {customer.City} - {customer.Pincode}";
+
         var aiSummary = string.IsNullOrWhiteSpace(dto.AiDiagnosisSummary)
             ? null
             : dto.AiDiagnosisSummary.Trim();
@@ -585,13 +612,15 @@ public class DatabaseService
                 id, customer_name, customer_email, device_type, device_model,
                 issue_key, issue_label, description, urgency, est_min, est_max,
                 replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis,
-                technician_id, technician_name, tech_auto_assigned
+                technician_id, technician_name, tech_auto_assigned,
+                customer_id, customer_phone, customer_address
             )
             VALUES (
                 $id, $name, $email, $device, $model,
                 $issueKey, $issueLabel, $desc, $urgency, $min, $max,
                 $replace, $co2, $ewaste, 'Pending', $submittedAt, $aiDiagnosis,
-                $techId, $techName, $techAuto
+                $techId, $techName, $techAuto,
+                $custId, $custPhone, $custAddress
             );
             """;
         insertCmd.Parameters.AddWithValue("$id", ticketId);
@@ -613,6 +642,9 @@ public class DatabaseService
         insertCmd.Parameters.AddWithValue("$techId", (object?)tech?.Id ?? DBNull.Value);
         insertCmd.Parameters.AddWithValue("$techName", (object?)tech?.Name ?? DBNull.Value);
         insertCmd.Parameters.AddWithValue("$techAuto", tech is not null && autoAssigned ? 1 : 0);
+        insertCmd.Parameters.AddWithValue("$custId", (object?)customer?.Id ?? DBNull.Value);
+        insertCmd.Parameters.AddWithValue("$custPhone", (object?)customerPhone ?? DBNull.Value);
+        insertCmd.Parameters.AddWithValue("$custAddress", (object?)customerAddress ?? DBNull.Value);
         insertCmd.ExecuteNonQuery();
 
         return new RepairRequestRecord(
@@ -635,7 +667,10 @@ public class DatabaseService
             aiSummary,
             tech?.Id,
             tech?.Name,
-            tech is not null && autoAssigned
+            tech is not null && autoAssigned,
+            customer?.Id,
+            customerPhone,
+            customerAddress
         );
     }
 
@@ -685,7 +720,8 @@ public class DatabaseService
         id, customer_name, customer_email, device_type, device_model,
         issue_key, issue_label, description, urgency, est_min, est_max,
         replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis,
-        technician_id, technician_name, tech_auto_assigned
+        technician_id, technician_name, tech_auto_assigned,
+        customer_id, customer_phone, customer_address
         """;
 
     // Which technician specialities can handle which device type ("Other" accepts everyone)
@@ -849,7 +885,7 @@ public class DatabaseService
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            jobs.Add(new TechnicianJob(MapRecord(reader), reader.GetInt32(20) == 0));
+            jobs.Add(new TechnicianJob(MapRecord(reader), reader.GetInt32(23) == 0));
         }
         return jobs;
     }
@@ -884,6 +920,170 @@ public class DatabaseService
         return del.ExecuteNonQuery() > 0;
     }
 
+    // ---------------------------------------------------------------
+    // Customers: registration, sign-in, profile, own requests
+    // ---------------------------------------------------------------
+    private const string CustomerColumns = "id, name, phone, email, address, city, pincode, created_at, pw_salt, pw_hash";
+
+    private static CustomerAuthRow MapCustomer(SqliteDataReader r) => new(
+        new CustomerPublic(
+            r.GetString(0),
+            r.GetString(1),
+            r.GetString(2),
+            r.GetString(3),
+            r.GetString(4),
+            r.GetString(5),
+            r.GetString(6),
+            r.GetString(7)
+        ),
+        r.GetString(8),
+        r.GetString(9)
+    );
+
+    // True when the phone number or email belongs to a customer other than exceptId
+    private static string? FindCustomerConflict(SqliteConnection conn, string phone, string email, string? exceptId)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT phone, email FROM customers
+            WHERE (phone = $phone OR LOWER(email) = $email) AND id != $except;
+            """;
+        cmd.Parameters.AddWithValue("$phone", phone);
+        cmd.Parameters.AddWithValue("$email", email.ToLowerInvariant());
+        cmd.Parameters.AddWithValue("$except", exceptId ?? string.Empty);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+        return reader.GetString(0) == phone
+            ? "This phone number is already registered. Please sign in instead."
+            : "This email address is already registered. Please sign in instead.";
+    }
+
+    // Returns the new customer, or an error message when the phone/email is already taken
+    public (CustomerPublic? Customer, string? Error) RegisterCustomer(RegisterCustomerDto dto, string salt, string hash)
+    {
+        var phone = NormalizePhone(dto.Phone);
+        var email = dto.Email.Trim();
+        var id = "CUST-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var createdAt = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss");
+
+        using var conn = OpenConnection();
+        var conflict = FindCustomerConflict(conn, phone, email, null);
+        if (conflict is not null) return (null, conflict);
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO customers (id, name, phone, email, address, city, pincode, pw_salt, pw_hash, created_at)
+            VALUES ($id, $name, $phone, $email, $address, $city, $pincode, $salt, $hash, $created);
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$name", dto.Name.Trim());
+        cmd.Parameters.AddWithValue("$phone", phone);
+        cmd.Parameters.AddWithValue("$email", email);
+        cmd.Parameters.AddWithValue("$address", dto.Address.Trim());
+        cmd.Parameters.AddWithValue("$city", dto.City.Trim());
+        cmd.Parameters.AddWithValue("$pincode", dto.Pincode.Trim());
+        cmd.Parameters.AddWithValue("$salt", salt);
+        cmd.Parameters.AddWithValue("$hash", hash);
+        cmd.Parameters.AddWithValue("$created", createdAt);
+
+        try
+        {
+            cmd.ExecuteNonQuery();
+        }
+        catch (SqliteException)
+        {
+            return (null, "This phone number or email is already registered. Please sign in instead.");
+        }
+
+        return (new CustomerPublic(id, dto.Name.Trim(), phone, email, dto.Address.Trim(), dto.City.Trim(), dto.Pincode.Trim(), createdAt), null);
+    }
+
+    // identifier = 10-digit phone number or email address
+    public CustomerAuthRow? GetCustomerAuthByIdentifier(string identifier)
+    {
+        var id = (identifier ?? string.Empty).Trim();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        if (id.Contains('@'))
+        {
+            cmd.CommandText = $"SELECT {CustomerColumns} FROM customers WHERE LOWER(email) = $email LIMIT 1;";
+            cmd.Parameters.AddWithValue("$email", id.ToLowerInvariant());
+        }
+        else
+        {
+            cmd.CommandText = $"SELECT {CustomerColumns} FROM customers WHERE phone = $phone LIMIT 1;";
+            cmd.Parameters.AddWithValue("$phone", NormalizePhone(id));
+        }
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? MapCustomer(reader) : null;
+    }
+
+    public CustomerAuthRow? GetCustomerAuthById(string id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {CustomerColumns} FROM customers WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? MapCustomer(reader) : null;
+    }
+
+    // Returns the updated profile, null when the customer is gone, or an error when phone/email is taken
+    public (CustomerPublic? Customer, string? Error) UpdateCustomer(string id, UpdateCustomerDto dto)
+    {
+        var phone = NormalizePhone(dto.Phone);
+        var email = dto.Email.Trim();
+
+        using var conn = OpenConnection();
+        var conflict = FindCustomerConflict(conn, phone, email, id);
+        if (conflict is not null)
+            return (null, conflict.Replace(" Please sign in instead.", " Please use a different one."));
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                UPDATE customers
+                SET name = $name, phone = $phone, email = $email, address = $address, city = $city, pincode = $pincode
+                WHERE id = $id;
+                """;
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.Parameters.AddWithValue("$name", dto.Name.Trim());
+            cmd.Parameters.AddWithValue("$phone", phone);
+            cmd.Parameters.AddWithValue("$email", email);
+            cmd.Parameters.AddWithValue("$address", dto.Address.Trim());
+            cmd.Parameters.AddWithValue("$city", dto.City.Trim());
+            cmd.Parameters.AddWithValue("$pincode", dto.Pincode.Trim());
+            try
+            {
+                if (cmd.ExecuteNonQuery() == 0) return (null, null);
+            }
+            catch (SqliteException)
+            {
+                return (null, "This phone number or email is already registered to another account.");
+            }
+        }
+
+        return (GetCustomerAuthById(id)?.Profile, null);
+    }
+
+    // A customer's own repair requests, newest first
+    public List<RepairRequestRecord> GetCustomerRequests(string customerId)
+    {
+        var list = new List<RepairRequestRecord>();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT {RequestColumns}
+            FROM repair_requests
+            WHERE customer_id = $id
+            ORDER BY submitted_at DESC, id DESC;
+            """;
+        cmd.Parameters.AddWithValue("$id", customerId);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) list.Add(MapRecord(reader));
+        return list;
+    }
+
     private static RepairRequestRecord MapRecord(SqliteDataReader reader)
     {
         return new RepairRequestRecord(
@@ -906,7 +1106,10 @@ public class DatabaseService
             reader.IsDBNull(16) ? null : reader.GetString(16),
             reader.IsDBNull(17) ? null : reader.GetString(17),
             reader.IsDBNull(18) ? null : reader.GetString(18),
-            !reader.IsDBNull(19) && reader.GetInt32(19) == 1
+            !reader.IsDBNull(19) && reader.GetInt32(19) == 1,
+            reader.IsDBNull(20) ? null : reader.GetString(20),
+            reader.IsDBNull(21) ? null : reader.GetString(21),
+            reader.IsDBNull(22) ? null : reader.GetString(22)
         );
     }
 }

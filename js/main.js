@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initMobileNav();
   initFaqAccordion();
   initLoginMenu();
+  initCustomerNav();
 });
 
 /**
@@ -126,4 +127,41 @@ function initLoginMenu() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') setOpen(false);
   });
+}
+/**
+ * When a customer is signed in, the Login dropdown shows "My Account" and a Sign out entry.
+ * Reads the same localStorage keys that js/data.js writes, so it works on every page.
+ */
+function initCustomerNav() {
+  let token = null;
+  let name = '';
+  try {
+    token = localStorage.getItem('rir_customer_token');
+    name = localStorage.getItem('rir_customer_name') || '';
+  } catch {}
+  if (!token) return;
+
+  const link = document.querySelector('#loginMenu a[href="customer-login.html"]');
+  const btn = document.getElementById('loginMenuBtn');
+  const menu = document.getElementById('loginMenu');
+  if (!link || !btn || !menu) return;
+
+  link.textContent = 'My Account';
+  const first = name.trim().split(/\s+/)[0] || '';
+  if (first) btn.innerHTML = 'Hi, ' + escapeHtml(first.length > 12 ? first.slice(0, 12) + '…' : first) + ' &#9662;';
+
+  const li = document.createElement('li');
+  const out = document.createElement('a');
+  out.href = '#';
+  out.textContent = 'Sign out';
+  out.addEventListener('click', (e) => {
+    e.preventDefault();
+    try {
+      localStorage.removeItem('rir_customer_token');
+      localStorage.removeItem('rir_customer_name');
+    } catch {}
+    window.location.href = 'index.html';
+  });
+  li.appendChild(out);
+  link.parentElement.after(li);
 }

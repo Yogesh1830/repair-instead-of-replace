@@ -5,6 +5,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   initMobileNav();
   initFaqAccordion();
+  initLoginMenu();
 });
 
 /**
@@ -100,4 +101,29 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text == null ? '' : String(text);
   return div.innerHTML;
+}
+
+/**
+ * Login dropdown in the navbar (Admin Login / Technician Login).
+ */
+function initLoginMenu() {
+  const btn = document.getElementById('loginMenuBtn');
+  const menu = document.getElementById('loginMenu');
+  if (!btn || !menu) return;
+
+  const setOpen = (open) => {
+    menu.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+  };
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(!menu.classList.contains('open'));
+  });
+  document.addEventListener('click', (e) => {
+    if (!menu.contains(e.target) && e.target !== btn) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setOpen(false);
+  });
 }

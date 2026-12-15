@@ -1300,3 +1300,53 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   Navbar Login dropdown (Admin Login / Technician Login)
+   ========================================================================== */
+.nav-login {
+  position: relative;
+  margin-left: 0.25rem;
+}
+
+.login-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 190px;
+  list-style: none;
+  background-color: var(--white);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 0.4rem;
+  display: none;
+  z-index: 200;
+}
+
+.login-menu.open {
+  display: block;
+}
+
+.login-menu a {
+  display: block;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .nav-login {
+    margin-left: 0;
+  }
+
+  .nav-login-btn {
+    width: 100%;
+  }
+
+  .login-menu {
+    position: static;
+    box-shadow: none;
+    margin-top: 0.4rem;
+  }
+}

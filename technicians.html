@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Find appliance and electronics repair providers across Bengaluru." />
+  <title>Find Repair Technicians | Repair Instead of Replace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .directory-tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:24px 0}
+    .directory-tools input,.directory-tools select,.tech-form input,.tech-form select,.tech-form textarea{width:100%;padding:13px 14px;border:1px solid var(--border-light);border-radius:10px;font:inherit;background:#fff;color:var(--text-main)}
+    .tech-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+    .tech-card{background:#fff;border:1px solid var(--border-light);border-radius:16px;padding:20px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px}
+    .tech-card h3{margin:0}.tech-meta{font-size:.9rem;color:var(--text-muted);line-height:1.55}.tech-tags{display:flex;flex-wrap:wrap;gap:6px}.tech-tag{font-size:.75rem;background:#edf7ef;color:#22633a;padding:5px 9px;border-radius:20px}
+    .tech-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}.tech-actions a{flex:1;text-align:center;min-width:90px}
+    .directory-note{font-size:.88rem;color:var(--text-muted);background:#f5f8f5;border-radius:12px;padding:14px 16px;margin:16px 0 22px}
+    .tech-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tech-form .full{grid-column:1/-1}.tech-form label{display:block;font-size:.88rem;font-weight:600;margin-bottom:6px}.tech-form textarea{min-height:90px}
+    .tech-count{color:var(--text-muted);font-size:.9rem;margin-bottom:12px}.empty-state{padding:28px;text-align:center;background:#fff;border:1px dashed var(--border-light);border-radius:14px;grid-column:1/-1}
+    @media(max-width:850px){.tech-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-tools{grid-template-columns:1fr 1fr}.directory-tools input{grid-column:1/-1}}
+    @media(max-width:600px){.tech-grid,.directory-tools,.tech-form{grid-template-columns:1fr}.directory-tools input,.tech-form .full{grid-column:auto}}
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Repair Instead of Replace</span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="navLinks">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="repair.html">Repair</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="technicians.html" class="active">Technicians</a></li>
+          <li class="nav-login">
+            <button type="button" class="btn btn-secondary btn-sm nav-login-btn" id="loginMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="loginMenu">Login &#9662;</button>
+            <ul class="login-menu" id="loginMenu">
+              <li><a href="dashboard.html">Admin Login</a></li>
+              <li><a href="technician-login.html">Technician Login</a></li>
+            </ul>
+          </li>
+          <li class="nav-cta">
+            <a href="repair.html" class="btn btn-primary btn-sm">Estimate &amp; Request</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="page-banner"><div class="container"><span class="section-tag">Bengaluru service directory</span><h1>Find a Repair Provider Near You</h1><p>Search local repair businesses by service and area. Contact providers directly and confirm availability, visit charges and warranty before booking.</p></div></section>
+    <section class="section"><div class="container">
+      <div class="directory-note"><strong>Directory transparency:</strong> These are publicly listed independent businesses, not employees or verified partners of this project. Phone numbers and addresses are sourced from public business listings and can change. Always confirm the provider's identity and quote before sharing personal details or paying an advance.</div>
+      <div class="directory-tools">
+        <input id="techSearch" type="search" placeholder="Search service, provider or locality…" aria-label="Search technicians" />
+        <select id="serviceFilter" aria-label="Filter by service"><option value="all">All services</option><option>AC</option><option>Refrigerator</option><option>Washing Machine</option><option>Microwave</option><option>Appliance</option><option>TV</option><option>Mobile</option><option>Laptop</option><option>Water Purifier</option><option value="Electric">Electrical</option></select>
+        <select id="areaFilter" aria-label="Filter by area"><option value="all">All Bengaluru areas</option></select>
+      </div>
+      <p class="tech-count" id="techCount" aria-live="polite"></p>
+      <div class="tech-grid" id="techGrid"></div>
+    </div></section>
+    <section class="section section-alt" id="register"><div class="container">
+      <div class="section-header"><span class="section-tag">For repair professionals</span><h2>Register Your Repair Service</h2><p>Submit your business details for the prototype directory. Listings saved here are stored in this browser for demonstration and are not yet published to a shared server. Already registered? <a href="technician-login.html"><strong>Technician login</strong></a>.</p></div>
+      <div class="panel"><form id="techForm" class="tech-form">
+        <div><label for="providerName">Business / Technician name *</label><input id="providerName" required maxlength="80" /></div>
+        <div><label for="providerPhone">Phone number *</label><input id="providerPhone" type="tel" required placeholder="10-digit mobile number" /></div>
+        <div><label for="providerService">Main service *</label><select id="providerService" required><option value="">Choose service</option><option>AC</option><option>Refrigerator</option><option>Washing Machine</option><option>Mobile</option><option>Laptop</option><option>TV</option><option>Microwave</option><option>General Appliance</option></select></div>
+        <div><label for="providerArea">Bengaluru locality *</label><input id="providerArea" required maxlength="70" placeholder="e.g. Yelahanka" /></div>
+        <div><label for="providerPassword">Create a password * (min 6 characters)</label><input id="providerPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></div>
+        <div><label for="providerPassword2">Confirm password *</label><input id="providerPassword2" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></div>
+        <div class="full"><label for="providerAddress">Business address</label><input id="providerAddress" maxlength="180" placeholder="Shop / street address" /></div>
+        <div class="full"><label for="providerDetails">Experience and service details</label><textarea id="providerDetails" maxlength="400" placeholder="Mention experience, doorstep service, working hours, etc."></textarea></div>
+        <div class="full"><button class="btn btn-primary btn-lg" type="submit">Register as Technician</button><p id="registerMessage" role="status" style="margin-top:10px"></p></div>
+      </form></div>
+    </div></section>
+  </main>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>Repair Instead of Replace</h4>
+          <p style="font-size: 0.92rem; max-width: 340px;">
+            Empowering everyday users to extend the life of their electronics through transparent repair estimates and sustainable tech choices.
+          </p>
+        </div>
+        <div>
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="repair.html">Repair &amp; Estimator</a></li>
+            <li><a href="about.html">About &amp; Sustainability</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Supported Devices</h4>
+          <ul>
+            <li><a href="repair.html?device=Mobile">Mobile Repair</a></li>
+            <li><a href="repair.html?device=Laptop">Laptop Repair</a></li>
+            <li><a href="repair.html?device=Tablet">Tablet Repair</a></li>
+            <li><a href="repair.html?device=Other">Other Electronics</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Repair Instead of Replace. Built for a greener digital future.</span>
+        <span>Green &amp; Sustainable Technology Project</span>
+      </div>
+    </div>
+  </footer>
+  <script src="js/main.js"></script><script src="js/tech-store.js"></script><script src="js/technicians.js"></script>
+</body></html>

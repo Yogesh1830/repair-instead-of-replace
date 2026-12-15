@@ -77,14 +77,15 @@
       <div class="tech-grid" id="techGrid"></div>
     </div></section>
     <section class="section section-alt" id="register"><div class="container">
-      <div class="section-header"><span class="section-tag">For repair professionals</span><h2>Register Your Repair Service</h2><p>Submit your business details for the prototype directory. Listings saved here are stored in this browser for demonstration and are not yet published to a shared server. Already registered? <a href="technician-login.html"><strong>Technician login</strong></a>.</p></div>
+      <div class="section-header"><span class="section-tag">For repair professionals</span><h2>Register Your Repair Service</h2><p>Register to appear in this directory and in the technician list on the repair request form. Customers can choose you, or be matched with you automatically, and you see each new request on your technician dashboard. Already registered? <a href="technician-login.html"><strong>Technician login</strong></a>.</p></div>
       <div class="panel"><form id="techForm" class="tech-form">
         <div><label for="providerName">Business / Technician name *</label><input id="providerName" required maxlength="80" /></div>
         <div><label for="providerPhone">Phone number *</label><input id="providerPhone" type="tel" required placeholder="10-digit mobile number" /></div>
+        <div><label for="providerEmail">Email (for job alerts)</label><input id="providerEmail" type="email" maxlength="100" placeholder="optional" autocomplete="email" /></div>
         <div><label for="providerService">Main service *</label><select id="providerService" required><option value="">Choose service</option><option>AC</option><option>Refrigerator</option><option>Washing Machine</option><option>Mobile</option><option>Laptop</option><option>TV</option><option>Microwave</option><option>General Appliance</option></select></div>
         <div><label for="providerArea">Bengaluru locality *</label><input id="providerArea" required maxlength="70" placeholder="e.g. Yelahanka" /></div>
-        <div><label for="providerPassword">Create a password * (min 6 characters)</label><input id="providerPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></div>
-        <div><label for="providerPassword2">Confirm password *</label><input id="providerPassword2" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></div>
+        <div><label for="providerPassword">Create a password * (min 8 characters)</label><input id="providerPassword" type="password" minlength="8" maxlength="64" autocomplete="new-password" required /></div>
+        <div><label for="providerPassword2">Confirm password *</label><input id="providerPassword2" type="password" minlength="8" maxlength="64" autocomplete="new-password" required /></div>
         <div class="full"><label for="providerAddress">Business address</label><input id="providerAddress" maxlength="180" placeholder="Shop / street address" /></div>
         <div class="full"><label for="providerDetails">Experience and service details</label><textarea id="providerDetails" maxlength="400" placeholder="Mention experience, doorstep service, working hours, etc."></textarea></div>
         <div class="full"><button class="btn btn-primary btn-lg" type="submit">Register as Technician</button><p id="registerMessage" role="status" style="margin-top:10px"></p></div>
@@ -125,5 +126,5 @@
       </div>
     </div>
   </footer>
-  <script src="js/main.js"></script><script src="js/tech-store.js"></script><script src="js/technicians.js"></script>
+  <script src="js/main.js"></script><script src="js/data.js"></script><script src="js/technicians.js"></script>
 </body></html>

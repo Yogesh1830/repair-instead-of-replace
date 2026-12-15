@@ -57,27 +57,77 @@ public class AuthService
         return $"{payloadB64}.{signature}";
     }
 
+    // Only admin tokens unlock admin endpoints; technician tokens carry role "technician".
     public bool ValidateToken(string? token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return false;
+        var claims = ReadClaims(token);
+        return claims is not null && claims.Value.Role == "admin";
+    }
+
+    public string IssueTechnicianToken(string technicianId)
+    {
+        var payloadObj = new
+        {
+            sub = technicianId,
+            role = "technician",
+            exp = DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds()
+        };
+        var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payloadObj)));
+        return $"{payloadB64}.{ComputeHmac(payloadB64)}";
+    }
+
+    public bool TryGetTechnicianId(HttpRequest request, out string technicianId)
+    {
+        technicianId = string.Empty;
+        var authHeader = request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authHeader) ||
+            !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return false;
+
+        var claims = ReadClaims(authHeader["Bearer ".Length..].Trim());
+        if (claims is null || claims.Value.Role != "technician" || string.IsNullOrEmpty(claims.Value.Sub)) return false;
+        technicianId = claims.Value.Sub;
+        return true;
+    }
+
+    private (string Role, string Sub)? ReadClaims(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return null;
         var parts = token.Split('.');
-        if (parts.Length != 2) return false;
+        if (parts.Length != 2) return null;
 
         var expectedSig = ComputeHmac(parts[0]);
-        if (!FixedTimeEquals(parts[1], expectedSig)) return false;
+        if (!FixedTimeEquals(parts[1], expectedSig)) return null;
 
         try
         {
             var payloadBytes = Base64UrlDecode(parts[0]);
             using var doc = JsonDocument.Parse(payloadBytes);
-            if (!doc.RootElement.TryGetProperty("exp", out var expEl)) return false;
-            var exp = expEl.GetInt64();
-            return DateTimeOffset.UtcNow.ToUnixTimeSeconds() <= exp;
+            if (!doc.RootElement.TryGetProperty("exp", out var expEl)) return null;
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > expEl.GetInt64()) return null;
+            var role = doc.RootElement.TryGetProperty("role", out var roleEl) ? roleEl.GetString() ?? "" : "";
+            var sub = doc.RootElement.TryGetProperty("sub", out var subEl) ? subEl.GetString() ?? "" : "";
+            return (role, sub);
         }
         catch
         {
-            return false;
+            return null;
         }
+    }
+
+    // PBKDF2 password hashing for technician accounts (salt + hash stored as hex)
+    public static (string Salt, string Hash) HashPassword(string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 100_000, HashAlgorithmName.SHA256, 32);
+        return (Convert.ToHexString(salt), Convert.ToHexString(hash));
+    }
+
+    public static bool VerifyPassword(string password, string saltHex, string hashHex)
+    {
+        var salt = Convert.FromHexString(saltHex);
+        var expected = Convert.FromHexString(hashHex);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 100_000, HashAlgorithmName.SHA256, 32);
+        return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 
     public bool IsRequestAuthorized(HttpRequest request)

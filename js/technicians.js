@@ -27,7 +27,8 @@ const ELECTRICAL_SHOPS = [
 ];
 
 const $=id=>document.getElementById(id);
-function allProviders(){return [...PUBLIC_PROVIDERS,...ELECTRICAL_SHOPS,...techProfiles().map(({hash,salt,...p})=>({...p,source:'Community demo registration',demo:true}))]}
+let registeredTechs=[];
+function allProviders(){return [...PUBLIC_PROVIDERS,...ELECTRICAL_SHOPS,...registeredTechs.map(p=>({...p,source:'Registered on this site',registered:true}))]}
 function renderProviders(){
  const q=$('techSearch').value.trim().toLowerCase(), service=$('serviceFilter').value, area=$('areaFilter').value;
  const rows=allProviders().filter(p=>[p.name,p.area,p.address,...p.services].join(' ').toLowerCase().includes(q))
@@ -37,7 +38,7 @@ function renderProviders(){
  $('techGrid').innerHTML=rows.length?rows.map(p=>{
   const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.name+' '+p.address+' Bengaluru'));
   const phone=p.phone.replace(/[^+0-9]/g,'');
-  return `<article class="tech-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span class="badge-eco">${p.demo?'Demo listing':'Public listing'}</span><span aria-label="Location">📍</span></div><h3>${escapeText(p.name)}</h3><div class="tech-meta"><strong>${escapeText(p.area)}</strong><br>${escapeText(p.address||'Address not provided')}<br>Services: ${escapeText(p.services.join(', '))}${p.details?`<br>${escapeText(p.details)}`:''}${p.rating?`<br><strong>★ ${escapeText(p.rating)}</strong> · ${escapeText(p.reviews||'Public rating snapshot')}`:''}</div><div class="tech-tags">${p.services.slice(0,4).map(s=>`<span class="tech-tag">${escapeText(s)}</span>`).join('')}</div><div class="tech-actions"><a class="btn btn-primary btn-sm" href="tel:${phone}">Call</a><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="https://wa.me/${phone.replace('+','')}">WhatsApp</a><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${map}">Map</a></div><small class="tech-meta">${escapeText(p.source)} · Confirm service and charges directly.</small></article>`;
+  return `<article class="tech-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span class="badge-eco">${p.registered?'Registered technician':'Public listing'}</span><span aria-label="Location">📍</span></div><h3>${escapeText(p.name)}</h3><div class="tech-meta"><strong>${escapeText(p.area)}</strong><br>${escapeText(p.address||'Address not provided')}<br>Services: ${escapeText(p.services.join(', '))}${p.details?`<br>${escapeText(p.details)}`:''}${p.rating?`<br><strong>★ ${escapeText(p.rating)}</strong> · ${escapeText(p.reviews||'Public rating snapshot')}`:''}</div><div class="tech-tags">${p.services.slice(0,4).map(s=>`<span class="tech-tag">${escapeText(s)}</span>`).join('')}</div><div class="tech-actions"><a class="btn btn-primary btn-sm" href="tel:${phone}">Call</a><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="https://wa.me/${phone.replace('+','')}">WhatsApp</a><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="${map}">Map</a></div><small class="tech-meta">${escapeText(p.source)} · Confirm service and charges directly.</small></article>`;
  }).join(''):'<div class="empty-state"><h3>No matching providers</h3><p>Try another service or Bengaluru locality.</p></div>';
 }
 function escapeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -45,21 +46,21 @@ function initAreaOptions(){const areas=[...new Set(allProviders().map(p=>p.area)
 ['techSearch','serviceFilter','areaFilter'].forEach(id=>$(id).addEventListener(id==='techSearch'?'input':'change',renderProviders));
 $('techForm').addEventListener('submit',async e=>{
  e.preventDefault();
- const msg=$('registerMessage');
+ const msg=$('registerMessage'), btn=e.target.querySelector('button[type="submit"]');
  const phone=$('providerPhone').value.replace(/[\s-]/g,'');
  if(!/^\+?\d{10,13}$/.test(phone)){msg.textContent='Enter a valid phone number.';return;}
  const password=$('providerPassword').value;
- if(password.length<6){msg.textContent='Password must be at least 6 characters.';return;}
+ if(password.length<8){msg.textContent='Password must be at least 8 characters.';return;}
  if(password!==$('providerPassword2').value){msg.textContent='Passwords do not match.';return;}
- if(!window.crypto||!crypto.subtle){msg.textContent='Registration needs a secure (https) page.';return;}
- const profile={name:$('providerName').value.trim(),phone,area:$('providerArea').value.trim(),address:$('providerAddress').value.trim(),services:[$('providerService').value],details:$('providerDetails').value.trim()};
- if(!profile.name||!profile.area){msg.textContent='Please complete the required fields.';return;}
- const current=techProfiles();
- if(current.some(p=>normPhone(p.phone)===normPhone(phone))){msg.textContent='This phone number is already registered. Use Login > Technician Login.';return;}
- profile.salt=randomSalt();
- profile.hash=await hashPassword(profile.salt,password);
- current.push(profile);saveTechProfiles(current);
- msg.textContent='Demo profile saved on this device and added to the directory. You can now sign in from Login > Technician Login. It is not yet submitted to a central server.';
- e.target.reset();initAreaOptions();renderProviders();
+ const payload={name:$('providerName').value.trim(),phone,email:$('providerEmail').value.trim(),service:$('providerService').value,area:$('providerArea').value.trim(),address:$('providerAddress').value.trim(),details:$('providerDetails').value.trim(),password};
+ if(!payload.name||!payload.area){msg.textContent='Please complete the required fields.';return;}
+ btn.disabled=true;msg.textContent='Registering...';
+ try{
+  await registerTechnicianApi(payload);
+  msg.textContent='You are registered. You now appear in the directory and in the technician list on the repair request form. Sign in from Login > Technician Login to see the requests assigned to you.';
+  e.target.reset();await loadRegistered();
+ }catch(err){msg.textContent=err.message;}
+ finally{btn.disabled=false;}
 });
-initAreaOptions();renderProviders();
+async function loadRegistered(){try{registeredTechs=await fetchTechniciansApi();}catch{registeredTechs=[];}initAreaOptions();renderProviders();}
+initAreaOptions();renderProviders();loadRegistered();

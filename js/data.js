@@ -187,3 +187,45 @@ async function resetDemoRequestsApi() {
     headers: getAdminHeaders()
   });
 }
+
+/* ---------------- Technicians ---------------- */
+const TECH_TOKEN_SESSION = 'rir_tech_token';
+
+function getTechToken() {
+  try { return sessionStorage.getItem(TECH_TOKEN_SESSION); } catch { return null; }
+}
+function setTechToken(token) {
+  try { sessionStorage.setItem(TECH_TOKEN_SESSION, token); } catch {}
+}
+function clearTechToken() {
+  try { sessionStorage.removeItem(TECH_TOKEN_SESSION); } catch {}
+}
+function getTechHeaders() {
+  const token = getTechToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function fetchTechniciansApi(deviceType) {
+  const query = deviceType ? `?deviceType=${encodeURIComponent(deviceType)}` : '';
+  return apiFetch(`/api/technicians${query}`);
+}
+
+async function registerTechnicianApi(payload) {
+  return apiFetch('/api/technicians/register', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+async function technicianLoginApi(phone, password) {
+  return apiFetch('/api/technicians/login', { method: 'POST', body: JSON.stringify({ phone, password }) });
+}
+
+async function fetchTechnicianMeApi() {
+  return apiFetch('/api/technician/me', { headers: getTechHeaders() });
+}
+
+async function markTechnicianJobsSeenApi() {
+  return apiFetch('/api/technician/jobs/seen', { method: 'POST', headers: getTechHeaders() });
+}
+
+async function deleteTechnicianAccountApi() {
+  return apiFetch('/api/technician/me', { method: 'DELETE', headers: getTechHeaders() });
+}

@@ -65,7 +65,7 @@
     <section class="page-banner">
       <div class="container">
         <h1>Technician Login</h1>
-        <p>Sign in to view or manage the listing you registered in the Bengaluru repair directory.</p>
+        <p>Sign in to see the repair requests assigned to you and manage your directory listing.</p>
       </div>
     </section>
 
@@ -91,7 +91,10 @@
 
         <div class="panel" id="accountCard" hidden>
           <h2 class="panel-title">Welcome, <span id="acctName"></span></h2>
-          <p class="panel-subtitle">This is how your listing is stored in the directory.</p>
+          <div class="job-banner" id="newJobsBanner" role="status" hidden></div>
+          <h3 class="job-heading">Your assigned repair requests</h3>
+          <div id="jobsList" aria-live="polite"></div>
+          <h3 class="job-heading">Your listing</h3>
           <dl class="acct-list">
             <div><dt>Phone</dt><dd id="acctPhone"></dd></div>
             <div><dt>Service</dt><dd id="acctService"></dd></div>
@@ -145,7 +148,7 @@
   </footer>
 
   <script src="js/main.js"></script>
-  <script src="js/tech-store.js"></script>
+  <script src="js/data.js"></script>
   <script src="js/technician-login.js"></script>
 </body>
 </html>

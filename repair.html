@@ -188,6 +188,18 @@
                 ></textarea>
               </div>
 
+              <!-- Technician choice -->
+              <div class="form-group">
+                <label class="form-label" for="technicianSelect">Choose a Technician</label>
+                <select id="technicianSelect" class="form-control">
+                  <option value="auto">Best available technician (we pick for you)</option>
+                </select>
+                <small id="technicianHint" style="display: block; margin-top: 0.35rem; color: var(--text-muted);">
+                  Pick your favourite technician, or leave this on &ldquo;Best available&rdquo; and we will choose one for you.
+                  Your name, email and problem details are shared with the technician.
+                </small>
+              </div>
+
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;" class="form-actions-row">
                 <button type="button" id="aiDiagnoseBtn" class="btn btn-secondary btn-lg">
                   AI Diagnosis

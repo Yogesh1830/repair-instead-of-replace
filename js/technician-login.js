@@ -1,14 +1,42 @@
-/* Technician login (browser-only demo). Pairs with js/tech-store.js */
+/* Technician sign-in + dashboard. Talks to /api/technicians/login and /api/technician/me */
 const $ = id => document.getElementById(id);
 const loginCard = $('loginCard'), accountCard = $('accountCard'), errorBox = $('loginError');
+let refreshTimer = null;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 function showLogin(message) {
+  clearInterval(refreshTimer);
   accountCard.hidden = true;
   loginCard.hidden = false;
   errorBox.textContent = message || '';
   errorBox.style.display = message ? 'block' : 'none';
 }
-function showAccount(p) {
+
+function renderJobs(jobs) {
+  const list = $('jobsList');
+  if (!jobs.length) {
+    list.innerHTML = '<p class="login-note">No repair requests yet. New requests assigned to you will appear here.</p>';
+    return;
+  }
+  list.innerHTML = jobs.map(({ ticket: t, isNew }) => `
+    <article class="job-card${isNew ? ' job-new' : ''}">
+      <div class="job-head">
+        <strong>${esc(t.id)}</strong>
+        ${isNew ? '<span class="badge-new">NEW</span>' : ''}
+        <span class="job-tag">${t.techAutoAssigned ? 'Auto-assigned' : 'Chosen by customer'}</span>
+        <span class="job-status">${esc(t.status)}</span>
+      </div>
+      <p class="job-line"><strong>${esc(t.deviceType)}</strong> &middot; ${esc(t.deviceModel)} &middot; ${esc(t.issueLabel)} &middot; ${esc(t.urgency)}</p>
+      <p class="job-desc">${esc(t.description)}</p>
+      <p class="job-meta">Customer: ${esc(t.customerName)} &middot; <a href="mailto:${esc(t.customerEmail)}">${esc(t.customerEmail)}</a> &middot; ${esc(new Date(t.submittedAt).toLocaleString('en-IN'))}</p>
+    </article>`).join('');
+}
+
+function showAccount(data) {
+  const p = data.technician;
   loginCard.hidden = true;
   accountCard.hidden = false;
   $('acctName').textContent = p.name;
@@ -17,35 +45,71 @@ function showAccount(p) {
   $('acctService').textContent = (p.services || []).join(', ');
   $('acctAddress').textContent = p.address || 'Not provided';
   $('acctDetails').textContent = p.details || 'Not provided';
+
+  const banner = $('newJobsBanner');
+  banner.hidden = !data.unreadCount;
+  banner.textContent = data.unreadCount
+    ? `You have ${data.unreadCount} new repair request${data.unreadCount === 1 ? '' : 's'}.`
+    : '';
+  renderJobs(data.jobs || []);
 }
-function currentProfile() {
-  const s = getTechSession();
-  return s ? techProfiles().find(p => normPhone(p.phone) === s) : null;
+
+async function loadAccount() {
+  try {
+    const data = await fetchTechnicianMeApi();
+    showAccount(data);
+    if (data.unreadCount) await markTechnicianJobsSeenApi();
+    return true;
+  } catch (err) {
+    if (err.status === 401) {
+      clearTechToken();
+      showLogin('Your session ended. Please sign in again.');
+    } else if (accountCard.hidden) {
+      showLogin(err.message);
+    }
+    return false;
+  }
+}
+
+function startAccount() {
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadAccount, 60000); // pick up new requests while the page stays open
 }
 
 $('techLoginForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const phone = normPhone($('loginPhone').value);
+  const btn = e.target.querySelector('button[type="submit"]');
+  const phone = $('loginPhone').value.trim();
   const password = $('loginPassword').value;
-  if (!window.crypto || !crypto.subtle) { showLogin('This browser cannot sign in here. Open the site over https.'); return; }
-  const profile = techProfiles().find(p => normPhone(p.phone) === phone);
-  const ok = profile && profile.hash && profile.salt && (await hashPassword(profile.salt, password)) === profile.hash;
-  if (!ok) { showLogin('Phone number or password is incorrect.'); return; }
-  setTechSession(phone);
-  $('loginPassword').value = '';
-  showAccount(profile);
+  if (!phone || !password) { showLogin('Enter your phone number and password.'); return; }
+  btn.disabled = true;
+  try {
+    const res = await technicianLoginApi(phone, password);
+    setTechToken(res.token);
+    $('loginPassword').value = '';
+    if (await loadAccount()) startAccount();
+  } catch (err) {
+    showLogin(err.message);
+  } finally {
+    btn.disabled = false;
+  }
 });
 
-$('logoutBtn').addEventListener('click', () => { clearTechSession(); showLogin(); });
+$('logoutBtn').addEventListener('click', () => { clearTechToken(); showLogin(); });
 
-$('removeListingBtn').addEventListener('click', () => {
-  const p = currentProfile();
-  if (!p) { showLogin(); return; }
-  if (!confirm('Remove your listing from the directory? This cannot be undone.')) return;
-  saveTechProfiles(techProfiles().filter(x => normPhone(x.phone) !== normPhone(p.phone)));
-  clearTechSession();
-  showLogin('Your listing was removed.');
+$('removeListingBtn').addEventListener('click', async () => {
+  if (!confirm('Remove your listing from the directory? Your open requests will go back to unassigned. This cannot be undone.')) return;
+  try {
+    await deleteTechnicianAccountApi();
+    clearTechToken();
+    showLogin('Your listing was removed.');
+  } catch (err) {
+    showLogin(err.message);
+  }
 });
 
-const existing = currentProfile();
-existing ? showAccount(existing) : showLogin();
+if (getTechToken()) {
+  loadAccount().then(ok => { if (ok) startAccount(); });
+} else {
+  showLogin();
+}

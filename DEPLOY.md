@@ -19,3 +19,11 @@ Vercel shows the pages. Render runs the C# backend (/api).
   To keep them, use a paid disk (set DB_PATH to a file on it) or move to a hosted database.
 - The service sleeps when idle, so the first request can take about a minute.
 - Outbound SMTP ports are blocked, so confirmation emails will not send.
+- Registered technicians are stored in the same SQLite file, so they are also erased on every restart or redeploy.
+  Set DB_PATH to a file on a paid disk (or move to a hosted database) before real technicians sign up.
+
+## Technician requests
+- Customers pick a technician (or "Best available") on the repair form. "Best available" chooses a technician whose
+  speciality fits the device and who has the fewest open jobs, with ties broken randomly.
+- The assigned technician sees the request on Login > Technician Login (new ones are marked NEW).
+- If SMTP is configured and the technician gave an email, they also get an email alert.

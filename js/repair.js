@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let list = [];
     try {
-      list = await fetchTechniciansApi(getSelectedDevice());
+      list = await fetchTechniciansApi(); // everyone in the public directory, whatever the device
     } catch {
       list = [];
     }
@@ -146,6 +146,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     autoOption.textContent = 'Best available technician (we pick for you)';
     technicianSelect.appendChild(autoOption);
 
+    // Specialists for the chosen device first, then everyone else in the directory
+    const device = getSelectedDevice();
+    const fits = (t) => {
+      const service = (t.services || [])[0];
+      if (device === 'Mobile') return service === 'Mobile';
+      if (device === 'Laptop') return service === 'Laptop';
+      if (device === 'Tablet') return service === 'Mobile' || service === 'Laptop';
+      return true;
+    };
+    list.sort((a, b) => Number(fits(b)) - Number(fits(a)));
     list.forEach((t) => {
       const opt = document.createElement('option');
       opt.value = t.id;
@@ -157,8 +167,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (technicianHint) {
       technicianHint.textContent = list.length
-        ? 'Pick your favourite technician, or leave this on "Best available" and we will choose the one with the lightest workload. Your name, email and problem details are shared with the technician.'
-        : 'No technician is registered for this device type yet. Your request will still be saved and our team will assign one.';
+        ? 'Every technician from the public directory is listed (specialists for your device first). Pick one, or leave this on "Best available" and we will choose the one with the lightest workload. Your name, phone, address and problem details are shared with the technician.'
+        : 'No technician is registered yet. Your request will still be saved and our team will assign one.';
     }
   }
 

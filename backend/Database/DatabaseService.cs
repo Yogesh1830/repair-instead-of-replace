@@ -104,6 +104,31 @@ public class DatabaseService
         }
 
         EnsureColumnExists(conn, "repair_requests", "ai_diagnosis", "TEXT NULL");
+        EnsureColumnExists(conn, "repair_requests", "technician_id", "TEXT NULL");
+        EnsureColumnExists(conn, "repair_requests", "technician_name", "TEXT NULL");
+        EnsureColumnExists(conn, "repair_requests", "tech_auto_assigned", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumnExists(conn, "repair_requests", "tech_seen", "INTEGER NOT NULL DEFAULT 0");
+
+        using (var techSchemaCmd = conn.CreateCommand())
+        {
+            techSchemaCmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS technicians (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    phone TEXT NOT NULL UNIQUE,
+                    email TEXT NULL,
+                    service TEXT NOT NULL,
+                    area TEXT NOT NULL,
+                    address TEXT NULL,
+                    details TEXT NULL,
+                    pw_salt TEXT NOT NULL,
+                    pw_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_requests_technician ON repair_requests (technician_id);
+                """;
+            techSchemaCmd.ExecuteNonQuery();
+        }
 
         SeedCatalogIfEmpty(conn);
         if (seedDemoRequests) SeedRequestsIfEmpty(conn);
@@ -494,7 +519,7 @@ public class DatabaseService
                 SELECT
                     id, customer_name, customer_email, device_type, device_model,
                     issue_key, issue_label, description, urgency, est_min, est_max,
-                    replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis
+                    replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis, technician_id, technician_name, tech_auto_assigned
                 FROM repair_requests
                 {whereClause}
                 ORDER BY submitted_at DESC, id DESC;
@@ -518,7 +543,7 @@ public class DatabaseService
             SELECT
                 id, customer_name, customer_email, device_type, device_model,
                 issue_key, issue_label, description, urgency, est_min, est_max,
-                replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis
+                replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis, technician_id, technician_name, tech_auto_assigned
             FROM repair_requests
             WHERE id = $id
             LIMIT 1;
@@ -529,7 +554,7 @@ public class DatabaseService
         return reader.Read() ? MapRecord(reader) : null;
     }
 
-    public RepairRequestRecord CreateRequest(CreateRepairRequestDto dto)
+    public RepairRequestRecord CreateRequest(CreateRepairRequestDto dto, TechnicianPublic? tech = null, bool autoAssigned = false)
     {
         var estimate = CalculateEstimate(dto.DeviceType, dto.IssueKey, dto.Urgency);
         var submittedAt = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss");
@@ -559,12 +584,14 @@ public class DatabaseService
             INSERT INTO repair_requests (
                 id, customer_name, customer_email, device_type, device_model,
                 issue_key, issue_label, description, urgency, est_min, est_max,
-                replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis
+                replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis,
+                technician_id, technician_name, tech_auto_assigned
             )
             VALUES (
                 $id, $name, $email, $device, $model,
                 $issueKey, $issueLabel, $desc, $urgency, $min, $max,
-                $replace, $co2, $ewaste, 'Pending', $submittedAt, $aiDiagnosis
+                $replace, $co2, $ewaste, 'Pending', $submittedAt, $aiDiagnosis,
+                $techId, $techName, $techAuto
             );
             """;
         insertCmd.Parameters.AddWithValue("$id", ticketId);
@@ -583,6 +610,9 @@ public class DatabaseService
         insertCmd.Parameters.AddWithValue("$ewaste", estimate.EWasteKg);
         insertCmd.Parameters.AddWithValue("$submittedAt", submittedAt);
         insertCmd.Parameters.AddWithValue("$aiDiagnosis", (object?)aiSummary ?? DBNull.Value);
+        insertCmd.Parameters.AddWithValue("$techId", (object?)tech?.Id ?? DBNull.Value);
+        insertCmd.Parameters.AddWithValue("$techName", (object?)tech?.Name ?? DBNull.Value);
+        insertCmd.Parameters.AddWithValue("$techAuto", tech is not null && autoAssigned ? 1 : 0);
         insertCmd.ExecuteNonQuery();
 
         return new RepairRequestRecord(
@@ -602,7 +632,10 @@ public class DatabaseService
             estimate.EWasteKg,
             "Pending",
             submittedAt,
-            aiSummary
+            aiSummary,
+            tech?.Id,
+            tech?.Name,
+            tech is not null && autoAssigned
         );
     }
 
@@ -640,6 +673,217 @@ public class DatabaseService
         InsertDemoRequests(conn);
     }
 
+    // ---------------------------------------------------------------
+    // Technicians: registration, directory, auto-assignment, job inbox
+    // ---------------------------------------------------------------
+    public static readonly string[] AllowedTechServices =
+        ["AC", "Refrigerator", "Washing Machine", "Mobile", "Laptop", "TV", "Microwave", "General Appliance"];
+
+    private const string TechColumns = "id, name, phone, email, service, area, address, details, pw_salt, pw_hash";
+
+    private const string RequestColumns = """
+        id, customer_name, customer_email, device_type, device_model,
+        issue_key, issue_label, description, urgency, est_min, est_max,
+        replace_cost, co2_saved_kg, e_waste_kg, status, submitted_at, ai_diagnosis,
+        technician_id, technician_name, tech_auto_assigned
+        """;
+
+    // Which technician specialities can handle which device type ("Other" accepts everyone)
+    public static bool TechnicianHandlesDevice(TechnicianPublic tech, string deviceType)
+    {
+        var service = tech.Services.Length > 0 ? tech.Services[0] : string.Empty;
+        return deviceType switch
+        {
+            "Mobile" => service == "Mobile",
+            "Tablet" => service is "Mobile" or "Laptop",
+            "Laptop" => service == "Laptop",
+            _ => true
+        };
+    }
+
+    public static string NormalizePhone(string? raw)
+    {
+        var digits = new string((raw ?? string.Empty).Where(char.IsDigit).ToArray());
+        return digits.Length > 10 ? digits[^10..] : digits;
+    }
+
+    private static object DbText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? DBNull.Value : value.Trim();
+
+    private static TechnicianAuthRow MapTechnician(SqliteDataReader r) => new(
+        new TechnicianPublic(
+            r.GetString(0),
+            r.GetString(1),
+            r.GetString(5),
+            [r.GetString(4)],
+            "+91" + r.GetString(2),
+            r.IsDBNull(6) ? null : r.GetString(6),
+            r.IsDBNull(7) ? null : r.GetString(7)
+        ),
+        r.IsDBNull(3) ? null : r.GetString(3),
+        r.GetString(8),
+        r.GetString(9)
+    );
+
+    // Returns null when the phone number is already registered
+    public TechnicianPublic? RegisterTechnician(RegisterTechnicianDto dto, string salt, string hash)
+    {
+        var phone = NormalizePhone(dto.Phone);
+        var id = "TECH-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO technicians (id, name, phone, email, service, area, address, details, pw_salt, pw_hash, created_at)
+            VALUES ($id, $name, $phone, $email, $service, $area, $address, $details, $salt, $hash, $created);
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$name", dto.Name.Trim());
+        cmd.Parameters.AddWithValue("$phone", phone);
+        cmd.Parameters.AddWithValue("$email", DbText(dto.Email));
+        cmd.Parameters.AddWithValue("$service", dto.Service.Trim());
+        cmd.Parameters.AddWithValue("$area", dto.Area.Trim());
+        cmd.Parameters.AddWithValue("$address", DbText(dto.Address));
+        cmd.Parameters.AddWithValue("$details", DbText(dto.Details));
+        cmd.Parameters.AddWithValue("$salt", salt);
+        cmd.Parameters.AddWithValue("$hash", hash);
+        cmd.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss"));
+
+        try
+        {
+            cmd.ExecuteNonQuery();
+        }
+        catch (SqliteException)
+        {
+            return null; // UNIQUE(phone) violation
+        }
+
+        return new TechnicianPublic(
+            id,
+            dto.Name.Trim(),
+            dto.Area.Trim(),
+            [dto.Service.Trim()],
+            "+91" + phone,
+            string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim(),
+            string.IsNullOrWhiteSpace(dto.Details) ? null : dto.Details.Trim()
+        );
+    }
+
+    public List<TechnicianPublic> GetTechnicians(string? deviceType)
+    {
+        var list = new List<TechnicianPublic>();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {TechColumns} FROM technicians ORDER BY name COLLATE NOCASE;";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var profile = MapTechnician(reader).Profile;
+            if (string.IsNullOrWhiteSpace(deviceType) || deviceType == "All" ||
+                TechnicianHandlesDevice(profile, deviceType))
+            {
+                list.Add(profile);
+            }
+        }
+        return list;
+    }
+
+    public TechnicianAuthRow? GetTechnicianAuthByPhone(string phone)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {TechColumns} FROM technicians WHERE phone = $phone LIMIT 1;";
+        cmd.Parameters.AddWithValue("$phone", NormalizePhone(phone));
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? MapTechnician(reader) : null;
+    }
+
+    public TechnicianAuthRow? GetTechnicianAuthById(string id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {TechColumns} FROM technicians WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? MapTechnician(reader) : null;
+    }
+
+    // "Best available" = a technician whose speciality fits the device and who has the fewest
+    // open jobs right now; ties are broken randomly. Returns null when nobody fits.
+    public TechnicianPublic? PickBestTechnician(string deviceType)
+    {
+        var candidates = GetTechnicians(deviceType);
+        if (candidates.Count == 0) return null;
+
+        var openJobs = new Dictionary<string, int>();
+        using (var conn = OpenConnection())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                SELECT technician_id, COUNT(*)
+                FROM repair_requests
+                WHERE technician_id IS NOT NULL AND status != 'Completed'
+                GROUP BY technician_id;
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) openJobs[reader.GetString(0)] = reader.GetInt32(1);
+        }
+
+        var fewest = candidates.Min(c => openJobs.GetValueOrDefault(c.Id));
+        var best = candidates.Where(c => openJobs.GetValueOrDefault(c.Id) == fewest).ToList();
+        return best[Random.Shared.Next(best.Count)];
+    }
+
+    public List<TechnicianJob> GetTechnicianJobs(string technicianId)
+    {
+        var jobs = new List<TechnicianJob>();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT {RequestColumns}, tech_seen
+            FROM repair_requests
+            WHERE technician_id = $id
+            ORDER BY submitted_at DESC;
+            """;
+        cmd.Parameters.AddWithValue("$id", technicianId);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            jobs.Add(new TechnicianJob(MapRecord(reader), reader.GetInt32(20) == 0));
+        }
+        return jobs;
+    }
+
+    public void MarkTechnicianJobsSeen(string technicianId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE repair_requests SET tech_seen = 1 WHERE technician_id = $id AND tech_seen = 0;";
+        cmd.Parameters.AddWithValue("$id", technicianId);
+        cmd.ExecuteNonQuery();
+    }
+
+    // Removes the listing; open jobs go back to "unassigned" so the admin can reassign them
+    public bool DeleteTechnician(string technicianId)
+    {
+        using var conn = OpenConnection();
+        using (var unassign = conn.CreateCommand())
+        {
+            unassign.CommandText = """
+                UPDATE repair_requests
+                SET technician_id = NULL, technician_name = NULL, tech_auto_assigned = 0, tech_seen = 0
+                WHERE technician_id = $id AND status != 'Completed';
+                """;
+            unassign.Parameters.AddWithValue("$id", technicianId);
+            unassign.ExecuteNonQuery();
+        }
+
+        using var del = conn.CreateCommand();
+        del.CommandText = "DELETE FROM technicians WHERE id = $id;";
+        del.Parameters.AddWithValue("$id", technicianId);
+        return del.ExecuteNonQuery() > 0;
+    }
+
     private static RepairRequestRecord MapRecord(SqliteDataReader reader)
     {
         return new RepairRequestRecord(
@@ -659,7 +903,10 @@ public class DatabaseService
             reader.GetDouble(13),
             reader.GetString(14),
             reader.GetString(15),
-            reader.IsDBNull(16) ? null : reader.GetString(16)
+            reader.IsDBNull(16) ? null : reader.GetString(16),
+            reader.IsDBNull(17) ? null : reader.GetString(17),
+            reader.IsDBNull(18) ? null : reader.GetString(18),
+            !reader.IsDBNull(19) && reader.GetInt32(19) == 1
         );
     }
 }

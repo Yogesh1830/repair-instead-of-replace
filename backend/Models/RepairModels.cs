@@ -51,7 +51,10 @@ public record RepairRequestRecord(
     double EWasteKg,
     string Status,
     string SubmittedAt,
-    string? AiDiagnosisSummary
+    string? AiDiagnosisSummary,
+    string? TechnicianId = null,
+    string? TechnicianName = null,
+    bool TechAutoAssigned = false
 );
 
 public record DashboardStats(
@@ -79,6 +82,8 @@ public class CreateRepairRequestDto
     public string Description { get; set; } = string.Empty;
     public string Urgency { get; set; } = "Standard";
     public string? AiDiagnosisSummary { get; set; }
+    // "auto" (or empty) = pick the best available technician; otherwise a technician id
+    public string? TechnicianId { get; set; }
 }
 
 public class UpdateStatusDto
@@ -116,3 +121,43 @@ public record EmailNotificationStatus(
     bool Sent,
     string Message
 );
+
+public record TechnicianPublic(
+    string Id,
+    string Name,
+    string Area,
+    string[] Services,
+    string Phone,
+    string? Address,
+    string? Details
+);
+
+public record TechnicianAuthRow(
+    TechnicianPublic Profile,
+    string? Email,
+    string Salt,
+    string Hash
+);
+
+public record TechnicianJob(
+    RepairRequestRecord Ticket,
+    bool IsNew
+);
+
+public class RegisterTechnicianDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string Service { get; set; } = string.Empty;
+    public string Area { get; set; } = string.Empty;
+    public string? Address { get; set; }
+    public string? Details { get; set; }
+    public string Password { get; set; } = string.Empty;
+}
+
+public class TechnicianLoginDto
+{
+    public string Phone { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}

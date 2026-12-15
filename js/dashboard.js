@@ -65,6 +65,11 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem;">
                 ${formatShortDate(req.submittedAt)}
               </div>
+              <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;">
+                ${req.technicianName
+                  ? `Technician: ${escapeHtml(req.technicianName)}${req.techAutoAssigned ? ' (auto)' : ''}`
+                  : 'No technician assigned'}
+              </div>
             </td>
             <td>
               <strong style="color: var(--text-dark);">${escapeHtml(req.customerName)}</strong>
@@ -224,6 +229,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div>
           <strong style="color: var(--text-dark);">Issue Category:</strong>
           <span>${escapeHtml(ticket.issueLabel)}</span>
+        </div>
+
+        <div>
+          <strong style="color: var(--text-dark);">Technician:</strong>
+          <span>${ticket.technicianName
+            ? `${escapeHtml(ticket.technicianName)} (${ticket.techAutoAssigned ? 'auto-assigned' : 'chosen by customer'})`
+            : 'Not assigned'}</span>
         </div>
 
         <div style="background: var(--bg-page); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 0.9rem;">

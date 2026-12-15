@@ -13,6 +13,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
   const aiDiagnoseBtn = document.getElementById('aiDiagnoseBtn');
   const aiDiagnosisCard = document.getElementById('aiDiagnosisCard');
+  const technicianSelect = document.getElementById('technicianSelect');
+  const technicianHint = document.getElementById('technicianHint');
 
   if (!form) return;
 
@@ -44,6 +46,43 @@ document.addEventListener('DOMContentLoaded', async () => {
   function getSelectedDevice() {
     const checked = document.querySelector('input[name="deviceType"]:checked');
     return checked ? checked.value : 'Mobile';
+  }
+
+  // Fill the technician dropdown with registered technicians who can handle the chosen device
+  let technicianLoadSeq = 0;
+  async function loadTechnicians() {
+    if (!technicianSelect) return;
+    const seq = ++technicianLoadSeq;
+    const previous = technicianSelect.value;
+
+    let list = [];
+    try {
+      list = await fetchTechniciansApi(getSelectedDevice());
+    } catch {
+      list = [];
+    }
+    if (seq !== technicianLoadSeq) return;
+
+    technicianSelect.innerHTML = '';
+    const autoOption = document.createElement('option');
+    autoOption.value = 'auto';
+    autoOption.textContent = 'Best available technician (we pick for you)';
+    technicianSelect.appendChild(autoOption);
+
+    list.forEach((t) => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${t.name} - ${t.area} (${(t.services || []).join(', ')})`;
+      technicianSelect.appendChild(opt);
+    });
+
+    if (list.some((t) => t.id === previous)) technicianSelect.value = previous;
+
+    if (technicianHint) {
+      technicianHint.textContent = list.length
+        ? 'Pick your favourite technician, or leave this on "Best available" and we will choose the one with the lightest workload. Your name, email and problem details are shared with the technician.'
+        : 'No technician is registered for this device type yet. Your request will still be saved and our team will assign one.';
+    }
   }
 
   function syncIssueLabels(deviceType) {
@@ -115,6 +154,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   deviceRadios.forEach((radio) => radio.addEventListener('change', updateEstimatorAndComparison));
   issueSelect.addEventListener('change', updateEstimatorAndComparison);
   urgencySelect.addEventListener('change', updateEstimatorAndComparison);
+  deviceRadios.forEach((radio) => radio.addEventListener('change', loadTechnicians));
 
   // Real AI Diagnosis via POST /api/ai/diagnose (Google Gemini)
   if (aiDiagnoseBtn && aiDiagnosisCard) {
@@ -202,7 +242,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       issueKey: issueSelect.value,
       description: document.getElementById('problemDescription').value.trim(),
       urgency: urgencySelect.value,
-      aiDiagnosisSummary: lastAiDiagnosisSummary
+      aiDiagnosisSummary: lastAiDiagnosisSummary,
+      technicianId: technicianSelect ? technicianSelect.value : 'auto'
     };
 
     if (submitBtn) {
@@ -222,6 +263,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         confirmationMsg += ` ${emailInfo.message}`;
       }
 
+      const tech = result.technician;
+      confirmationMsg += tech
+        ? ` ${tech.autoAssigned ? 'We picked' : 'You chose'} ${tech.name} (${tech.area}) for this repair, and they have been notified about your problem.`
+        : ' No technician is registered for this device type yet, so our team will assign one and contact you.';
+
       successText.textContent = confirmationMsg;
       successAlert.classList.add('show');
       showToast(`Submitted request ${createdTicket.id}!`);
@@ -233,6 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         aiDiagnosisCard.innerHTML = '';
       }
       document.querySelector('input[name="deviceType"][value="Mobile"]').checked = true;
+      loadTechnicians();
       await updateEstimatorAndComparison();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -253,5 +300,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  loadTechnicians();
   await updateEstimatorAndComparison();
 });

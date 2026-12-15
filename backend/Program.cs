@@ -404,15 +404,148 @@ api.MapPost("/requests", async (CreateRepairRequestDto dto, DatabaseService db, 
         return Results.BadRequest(new { error = string.Join(" ", errors), errors });
     }
 
-    var created = db.CreateRequest(dto);
+    // Technician: the customer's favourite, or the best available one when left on "auto"
+    TechnicianPublic? tech;
+    var autoAssigned = false;
+    var choice = dto.TechnicianId?.Trim();
+    if (string.IsNullOrEmpty(choice) || choice.Equals("auto", StringComparison.OrdinalIgnoreCase))
+    {
+        tech = db.PickBestTechnician(dto.DeviceType);
+        autoAssigned = tech is not null;
+    }
+    else
+    {
+        tech = db.GetTechnicianAuthById(choice)?.Profile;
+        if (tech is null || !DatabaseService.TechnicianHandlesDevice(tech, dto.DeviceType))
+        {
+            return Results.BadRequest(new
+            {
+                error = "That technician is not available for this device. Please choose another technician or let us pick the best one."
+            });
+        }
+    }
+
+    var created = db.CreateRequest(dto, tech, autoAssigned);
     var emailStatus = await email.SendTicketConfirmationAsync(created);
+
+    // Alert the technician by email in the background (the dashboard notification is always there)
+    if (tech is not null)
+    {
+        var techEmail = db.GetTechnicianAuthById(tech.Id)?.Email;
+        _ = Task.Run(() => email.SendTechnicianAssignmentAsync(created, tech.Name, techEmail));
+    }
 
     return Results.Created($"/api/requests/{created.Id}", new
     {
         ticket = created,
-        emailNotification = emailStatus
+        emailNotification = emailStatus,
+        technician = tech is null ? null : new { tech.Id, tech.Name, tech.Area, tech.Phone, autoAssigned }
     });
 }).RequireRateLimiting("api-write");
+
+// ---------------- Technicians ----------------
+
+// Public list of registered technicians (optionally only those who can handle a device type)
+api.MapGet("/technicians", (string? deviceType, DatabaseService db) =>
+{
+    return Results.Ok(db.GetTechnicians(deviceType));
+});
+
+api.MapPost("/technicians/register", (RegisterTechnicianDto dto, DatabaseService db) =>
+{
+    var errors = new List<string>();
+    var phone = DatabaseService.NormalizePhone(dto.Phone);
+    if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Trim().Length < 2 || dto.Name.Trim().Length > 80)
+        errors.Add("Name is required (2 to 80 characters).");
+    if (phone.Length != 10 || phone[0] < '6')
+        errors.Add("Enter a valid 10-digit Indian mobile number.");
+    if (!string.IsNullOrWhiteSpace(dto.Email) && !IsValidEmail(dto.Email))
+        errors.Add("Enter a valid email address or leave it blank.");
+    if (!DatabaseService.AllowedTechServices.Contains(dto.Service))
+        errors.Add("Choose a valid main service.");
+    if (string.IsNullOrWhiteSpace(dto.Area) || dto.Area.Trim().Length > 70)
+        errors.Add("Locality is required (max 70 characters).");
+    if (!string.IsNullOrWhiteSpace(dto.Address) && dto.Address.Trim().Length > 180)
+        errors.Add("Address is too long (max 180 characters).");
+    if (!string.IsNullOrWhiteSpace(dto.Details) && dto.Details.Trim().Length > 400)
+        errors.Add("Details are too long (max 400 characters).");
+    if (string.IsNullOrEmpty(dto.Password) || dto.Password.Length < 8 || dto.Password.Length > 64)
+        errors.Add("Password must be 8 to 64 characters.");
+
+    if (errors.Count > 0)
+    {
+        return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+    }
+
+    var (salt, hash) = AuthService.HashPassword(dto.Password);
+    var created = db.RegisterTechnician(dto, salt, hash);
+    return created is null
+        ? Results.Json(new { error = "This phone number is already registered. Please sign in instead." }, statusCode: StatusCodes.Status409Conflict)
+        : Results.Created($"/api/technicians/{created.Id}", new { technician = created });
+}).RequireRateLimiting("api-write");
+
+api.MapPost("/technicians/login", (TechnicianLoginDto dto, DatabaseService db, AuthService auth) =>
+{
+    var row = db.GetTechnicianAuthByPhone(dto.Phone ?? string.Empty);
+    var password = dto.Password ?? string.Empty;
+    bool valid;
+    if (row is null)
+    {
+        // Still run one hash so timing does not reveal whether the phone number exists
+        AuthService.VerifyPassword(password, new string('0', 32), new string('0', 64));
+        valid = false;
+    }
+    else
+    {
+        valid = AuthService.VerifyPassword(password, row.Salt, row.Hash);
+    }
+
+    if (!valid || row is null)
+    {
+        return Results.Json(new { error = "Phone number or password is incorrect." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    return Results.Ok(new { token = auth.IssueTechnicianToken(row.Profile.Id), technician = row.Profile });
+}).RequireRateLimiting("api-write");
+
+// Signed-in technician: own profile + assigned repair requests (new ones flagged)
+api.MapGet("/technician/me", (HttpRequest req, AuthService auth, DatabaseService db) =>
+{
+    if (!auth.TryGetTechnicianId(req, out var techId))
+        return Results.Json(new { error = "Please sign in again." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    var row = db.GetTechnicianAuthById(techId);
+    if (row is null)
+        return Results.Json(new { error = "This technician account no longer exists." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    var jobs = db.GetTechnicianJobs(techId);
+    return Results.Ok(new
+    {
+        technician = row.Profile,
+        email = row.Email,
+        unreadCount = jobs.Count(j => j.IsNew),
+        jobs
+    });
+});
+
+api.MapPost("/technician/jobs/seen", (HttpRequest req, AuthService auth, DatabaseService db) =>
+{
+    if (!auth.TryGetTechnicianId(req, out var techId))
+        return Results.Json(new { error = "Please sign in again." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    db.MarkTechnicianJobsSeen(techId);
+    return Results.Ok(new { ok = true });
+});
+
+api.MapDelete("/technician/me", (HttpRequest req, AuthService auth, DatabaseService db) =>
+{
+    if (!auth.TryGetTechnicianId(req, out var techId))
+        return Results.Json(new { error = "Please sign in again." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    return db.DeleteTechnician(techId)
+        ? Results.Ok(new { deleted = true })
+        : Results.NotFound(new { error = "Technician account not found." });
+});
 
 // Update repair request status (Admin)
 api.MapPatch("/requests/{id}/status", (string id, UpdateStatusDto dto, HttpRequest req, DatabaseService db, AuthService auth) =>

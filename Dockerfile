@@ -5,7 +5,7 @@ RUN rm -rf bin obj && dotnet publish RepairApi.csproj -c Release -o /out
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
-COPY index.html repair.html dashboard.html about.html ./
+COPY index.html repair.html dashboard.html about.html technicians.html technician-login.html ./
 COPY css/ ./css/
 COPY js/ ./js/
 WORKDIR /app/backend

@@ -205,6 +205,111 @@ byId('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
+/* ---------------- Google sign-in ---------------- */
+let googleCredential = '';
+const googleCompleteForm = byId('googleCompleteForm');
+
+function showGoogleComplete(info) {
+  byId('gName').value = info.name || '';
+  byId('gEmail').textContent = info.email || '';
+  document.querySelector('.auth-tabs').hidden = true;
+  byId('googleBox').hidden = true;
+  loginForm.hidden = true;
+  registerForm.hidden = true;
+  googleCompleteForm.hidden = false;
+  showError(authError, '');
+}
+
+function cancelGoogleComplete() {
+  googleCredential = '';
+  googleCompleteForm.hidden = true;
+  document.querySelector('.auth-tabs').hidden = false;
+  byId('googleBox').hidden = false;
+  setTab('login');
+}
+
+async function onGoogleCredential(response) {
+  showError(authError, '');
+  try {
+    const res = await apiFetch('/api/customers/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential: response.credential })
+    });
+    if (res.needsProfile) {
+      googleCredential = response.credential;
+      showGoogleComplete(res);
+      return;
+    }
+    setCustomerSession(res.token, res.customer.name);
+    afterAuth();
+  } catch (err) {
+    showError(authError, err.message);
+  }
+}
+
+googleCompleteForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = googleCompleteForm.querySelector('button[type="submit"]');
+  const payload = {
+    credential: googleCredential,
+    phone: byId('gPhone').value.trim(),
+    address: byId('gAddress').value.trim(),
+    city: byId('gCity').value.trim(),
+    pincode: byId('gPincode').value.trim()
+  };
+
+  const problems = [];
+  const digits = payload.phone.replace(/\D/g, '').slice(-10);
+  if (digits.length !== 10 || digits[0] < '6') problems.push('Enter a valid 10-digit mobile number.');
+  if (payload.address.length < 5) problems.push('Enter your address.');
+  if (payload.city.length < 2) problems.push('Enter your city or locality.');
+  if (!/^[1-9][0-9]{5}$/.test(payload.pincode)) problems.push('Enter a valid 6-digit PIN code.');
+  if (problems.length) { showError(authError, problems.join(' ')); return; }
+
+  btn.disabled = true;
+  showError(authError, '');
+  try {
+    const res = await apiFetch('/api/customers/google/complete', { method: 'POST', body: JSON.stringify(payload) });
+    setCustomerSession(res.token, res.customer.name);
+    afterAuth();
+  } catch (err) {
+    showError(authError, err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+byId('gCancel').addEventListener('click', (e) => { e.preventDefault(); cancelGoogleComplete(); });
+
+// The button only appears when the server has a Google client id configured
+async function initGoogle() {
+  let clientId = '';
+  try {
+    const cfg = await apiFetch('/api/config');
+    clientId = (cfg && cfg.googleClientId) || '';
+  } catch {}
+  if (!clientId) return;
+
+  await new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = resolve;
+    document.head.appendChild(script);
+  });
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
+
+  window.google.accounts.id.initialize({ client_id: clientId, callback: onGoogleCredential });
+  window.google.accounts.id.renderButton(byId('googleBtn'), {
+    theme: 'outline',
+    size: 'large',
+    text: 'continue_with',
+    width: 320
+  });
+  byId('googleBox').hidden = false;
+}
+
 /* ---------------- Start ---------------- */
 if (params.get('tab') === 'register') setTab('register');
 if (params.get('notice') === 'required') {
@@ -216,4 +321,5 @@ if (getCustomerToken()) {
   loadAccount().then((ok) => { if (ok && getNextPage()) afterAuth(); });
 } else {
   showAuth();
+  initGoogle();
 }

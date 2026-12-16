@@ -212,3 +212,18 @@ public class UpdateCustomerDto
     public string City { get; set; } = string.Empty;
     public string Pincode { get; set; } = string.Empty;
 }
+
+public class GoogleLoginDto
+{
+    // The ID token ("credential") returned by Google Identity Services
+    public string Credential { get; set; } = string.Empty;
+}
+
+public class GoogleCompleteDto
+{
+    public string Credential { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Pincode { get; set; } = string.Empty;
+}

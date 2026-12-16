@@ -1384,3 +1384,10 @@ tbody tr:hover {
 .login-gate p { margin: 0.3rem 0 0.7rem; font-size: 0.9rem; color: var(--text-body); }
 .login-gate .gate-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 @media (max-width: 520px) { .login-wrap .form-row { grid-template-columns: 1fr; } }
+
+/* Google sign-in button + divider */
+.google-btn { display: flex; justify-content: center; min-height: 44px; }
+.or-divider { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0 1.1rem; color: var(--text-muted); font-size: 0.82rem; }
+.or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-light); }
+#googleBox[hidden] { display: none; }
+.auth-tabs[hidden] { display: none; }

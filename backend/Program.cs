@@ -128,6 +128,10 @@ if (host != "localhost" && !authService.IsAuthEnabled)
 builder.Services.AddSingleton(dbService);
 builder.Services.AddSingleton(emailService);
 builder.Services.AddSingleton(authService);
+builder.Services.AddHttpClient<GoogleAuthService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddHttpClient<AiDiagnosisService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(25);
@@ -156,11 +160,12 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Content-Security-Policy"] =
         "default-src 'self'; " +
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; " +
         "font-src 'self' https://fonts.gstatic.com; " +
-        "script-src 'self'; " +
+        "script-src 'self' https://accounts.google.com/gsi/client; " +
+        "frame-src https://accounts.google.com/gsi/; " +
         "img-src 'self' data:; " +
-        "connect-src 'self' http://localhost:* http://127.0.0.1:*;";
+        "connect-src 'self' https://accounts.google.com/gsi/ http://localhost:* http://127.0.0.1:*;";
 
     await next();
 });
@@ -531,6 +536,74 @@ api.MapPost("/customers/login", (CustomerLoginDto dto, DatabaseService db, AuthS
     }
 
     return Results.Ok(new { token = auth.IssueCustomerToken(row.Profile.Id), customer = row.Profile });
+}).RequireRateLimiting("api-write");
+
+// Tells the login page whether to show the "Continue with Google" button
+api.MapGet("/config", (GoogleAuthService google) =>
+{
+    return Results.Ok(new { googleClientId = google.IsConfigured ? google.ClientId : string.Empty });
+});
+
+// Google sign-in step 1: existing customers are signed in; new ones are asked for phone + address
+api.MapPost("/customers/google", async (GoogleLoginDto dto, GoogleAuthService google, DatabaseService db, AuthService auth) =>
+{
+    var identity = await google.VerifyAsync(dto.Credential);
+    if (identity is null)
+    {
+        return Results.Json(new { error = "Google sign-in could not be verified. Please try again." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var existing = db.GetCustomerAuthByIdentifier(identity.Email);
+    if (existing is not null)
+    {
+        return Results.Ok(new { token = auth.IssueCustomerToken(existing.Profile.Id), customer = existing.Profile });
+    }
+
+    return Results.Ok(new { needsProfile = true, name = identity.Name, email = identity.Email });
+}).RequireRateLimiting("api-write");
+
+// Google sign-in step 2 (first time only): create the account with the phone and address details
+api.MapPost("/customers/google/complete", async (GoogleCompleteDto dto, GoogleAuthService google, DatabaseService db, AuthService auth) =>
+{
+    var identity = await google.VerifyAsync(dto.Credential);
+    if (identity is null)
+    {
+        return Results.Json(new { error = "Google sign-in expired. Please click Continue with Google again." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var existing = db.GetCustomerAuthByIdentifier(identity.Email);
+    if (existing is not null)
+    {
+        return Results.Ok(new { token = auth.IssueCustomerToken(existing.Profile.Id), customer = existing.Profile });
+    }
+
+    var name = identity.Name;
+    if (name.Length < 2) name = identity.Email.Split('@')[0];
+    if (name.Length > 80) name = name[..80];
+
+    var errors = ValidateCustomerFields(name, dto.Phone, identity.Email, dto.Address, dto.City, dto.Pincode);
+    if (errors.Count > 0)
+    {
+        return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+    }
+
+    var registration = new RegisterCustomerDto
+    {
+        Name = name,
+        Phone = dto.Phone,
+        Email = identity.Email,
+        Address = dto.Address,
+        City = dto.City,
+        Pincode = dto.Pincode
+    };
+    var (salt, hash) = AuthService.HashRandomPassword();
+    var (created, error) = db.RegisterCustomer(registration, salt, hash);
+    if (created is null)
+    {
+        return Results.Json(new { error = error ?? "Could not create the account." }, statusCode: StatusCodes.Status409Conflict);
+    }
+
+    return Results.Created($"/api/customers/{created.Id}", new { token = auth.IssueCustomerToken(created.Id), customer = created });
 }).RequireRateLimiting("api-write");
 
 // Signed-in customer: own profile + own repair requests

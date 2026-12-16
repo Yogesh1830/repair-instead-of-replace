@@ -148,6 +148,10 @@ public class AuthService
         return (Convert.ToHexString(salt), Convert.ToHexString(hash));
     }
 
+    // Google-created accounts get an unguessable password nobody knows, so only Google sign-in works for them
+    public static (string Salt, string Hash) HashRandomPassword() =>
+        HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+
     public static bool VerifyPassword(string password, string saltHex, string hashHex)
     {
         var salt = Convert.FromHexString(saltHex);

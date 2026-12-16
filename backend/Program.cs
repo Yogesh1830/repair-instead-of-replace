@@ -107,7 +107,13 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-var dbService = new DatabaseService(dbFullPath);
+// Permanent cloud storage: when both Firebase variables are set, accounts, technicians and tickets
+// live in Firestore (free Spark plan). Otherwise the local SQLite file is used (erased on Render restarts).
+var firebaseProject = Environment.GetEnvironmentVariable("FIREBASE_PROJECT_ID");
+var firebaseKey = Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT");
+DatabaseService dbService = !string.IsNullOrWhiteSpace(firebaseProject) && !string.IsNullOrWhiteSpace(firebaseKey)
+    ? new FirestoreDatabaseService(dbFullPath, firebaseProject.Trim(), firebaseKey)
+    : new DatabaseService(dbFullPath);
 dbService.Initialize(demoEnabled);
 
 var emailService = new EmailService();
@@ -231,7 +237,7 @@ api.MapGet("/health", (DatabaseService db, EmailService email, AuthService auth,
     return Results.Ok(new
     {
         status = "ok",
-        database = "sqlite",
+        database = db.Provider,
         databasePath = db.DatabasePath,
         authEnabled = auth.IsAuthEnabled,
         passwordAuthConfigured = auth.IsPasswordAuthConfigured,
@@ -432,11 +438,11 @@ api.MapPost("/requests", async (CreateRepairRequestDto dto, HttpRequest req, Dat
     else
     {
         tech = db.GetTechnicianAuthById(choice)?.Profile;
-        if (tech is null || !DatabaseService.TechnicianHandlesDevice(tech, dto.DeviceType))
+        if (tech is null)
         {
             return Results.BadRequest(new
             {
-                error = "That technician is not available for this device. Please choose another technician or let us pick the best one."
+                error = "That technician is no longer listed. Please choose another technician or let us pick the best one."
             });
         }
     }
